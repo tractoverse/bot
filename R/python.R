@@ -1,0 +1,95 @@
+# Bridge to the Python Optimal Transport (POT) library's Gaussian mixture
+# module (`ot.gmm`). Follows the reticulate packaging guidance
+# (https://rstudio.github.io/reticulate/articles/package.html):
+#
+#   * the Python dependency is declared with `reticulate::py_require()` in
+#     `.onLoad()`;
+#   * the module is imported *lazily on first use* and cached in the package
+#     namespace (`ot_gmm`). This keeps the package loadable and documentable
+#     even when `ot` is missing or Python is already initialized to an
+#     environment without it; the delay-load import of the vignette only
+#     defers when Python is not yet initialized, and would otherwise fail at
+#     load time with a raw ModuleNotFoundError.
+
+# Cache for the ot.gmm module handle, stored in an environment (not a plain
+# namespace variable) so that it stays assignable even from code running in a
+# locked namespace, e.g. on a mizu worker: `x <<- ...` on a namespace binding
+# errors with "cannot change value of locked binding".
+.gmm_cache <- new.env(parent = emptyenv())
+
+# Resolve the ot.gmm module, importing it on first use. Raises an informative
+# error (not a bare ModuleNotFoundError) when the required Python module is
+# not available.
+.gmm_py <- function() {
+  if (is.null(.gmm_cache$ot_gmm)) {
+    if (!reticulate::py_module_available("ot.gmm")) {
+      stop(
+        "bot requires the Python 'ot' module (POT) with the gmm submodule.\n",
+        "Install it in the active Python environment, e.g.\n",
+        "  reticulate::py_install(\"ot\", envname = <your environment>)\n",
+        "or set RETICULATE_PYTHON to an environment that has POT installed.\n",
+        "Active Python: ",
+        if (reticulate::py_available()) reticulate::py_config()$python else "(none)",
+        call. = FALSE
+      )
+    }
+    .gmm_cache$ot_gmm <- reticulate::import("ot.gmm", convert = TRUE)
+  }
+  .gmm_cache$ot_gmm
+}
+
+# Convert an R vector/matrix/array to a writable numpy float64 array (POT's
+# backend requires all inputs to be numpy arrays of a common type; bare R
+# vectors would arrive as Python lists). `np_array` alone may produce read-only
+# arrays; POT's barycenter mutates its init arrays in place, so we force a
+# writable copy via numpy's `copy()`.
+.as_py <- function(x) {
+  if (inherits(x, "numpy.ndarray")) return(x)
+  np <- reticulate::import("numpy", convert = FALSE)
+  np$copy(reticulate::np_array(x, dtype = "float64"))
+}
+
+# Squared GMM-OT distance between two per-point GMMs (single points).
+# ot.gmm signature: gmm_ot_loss(m_s, m_t, C_s, C_t, w_s, w_t).
+# m_s, m_t are (k, 3) matrices; C_s, C_t are (k, 3, 3); w_s, w_t are (k,).
+.gmm_ot_loss_py <- function(m_s, C_s, w_s, m_t, C_t, w_t) {
+  as.numeric(.gmm_py()$gmm_ot_loss(
+    .as_py(m_s), .as_py(m_t), .as_py(C_s), .as_py(C_t),
+    .as_py(w_s), .as_py(w_t)
+  ))
+}
+
+# Compute the GMM-OT barycenter of a list of per-point GMMs, all centred at a
+# common (zero) mean, with POT's fixed-point solver. Returns a list with the
+# barycentric means (n, d) and covariances (n, d, d).
+.py_gmm_barycenter <- function(means_list, covs_list, w_list, weights,
+                               w_bar = NULL, iterations = 100L) {
+  # unname() is essential: named R lists become Python dicts on conversion,
+  # which breaks POT's list indexing (means_list[0] -> KeyError). Streamline
+  # names, carried through lapply, trigger this.
+  means_list <- unname(lapply(means_list, .as_py))
+  covs_list <- unname(lapply(covs_list, .as_py))
+  w_list <- unname(lapply(w_list, .as_py))
+  weights <- .as_py(weights)
+  # POT's fixed-point solver mutates its init arrays in place, so passing the
+  # first input GMM directly as init would overwrite that input (and, through
+  # R's shared list elements, the caller's data). Initialise from copies.
+  np <- reticulate::import("numpy", convert = FALSE)
+  means_init <- np$copy(means_list[[1L]])
+  covs_init <- np$copy(covs_list[[1L]])
+  res <- .gmm_py()$gmm_barycenter_fixed_point(
+    means_list, covs_list, w_list,
+    means_init, covs_init, weights,
+    w_bar = if (is.null(w_bar)) NULL else .as_py(w_bar),
+    iterations = as.integer(iterations)
+  )
+  if (is.list(res) && length(res) == 3L && !is.null(res[[3]])) {
+    res <- res[1:2]
+  }
+  n <- nrow(means_init)
+  d <- ncol(means_init)
+  list(
+    means = matrix(as.numeric(res[[1]]), nrow = n, ncol = d),
+    covs = array(as.numeric(res[[2]]), dim = c(n, d, d))
+  )
+}

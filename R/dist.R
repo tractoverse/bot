@@ -1,0 +1,96 @@
+# Pairwise GMM-OT distances within a bundle.
+#
+# We define a `dist` S7 generic that dispatches on fiber bundle (and
+# streamline) objects. Note that base `stats::dist` is *not* an S3 generic, so
+# we cannot register a method on it with S7; instead bot exports its own
+# generic. This mirrors the approach of packages like `proxy`.
+
+#' Pairwise distances between GMM-valued streamlines
+#'
+#' @description
+#' Computes the matrix of pairwise GMM optimal transport distances between all
+#' streamlines of a bundle (or between a pair of streamlines / a streamline and
+#' a bundle), using [gmm_distance()] on every pair.
+#'
+#' With a [mizu](https://mizubr.github.io/mizu/) pool (see below), the pairwise
+#' computations are distributed over the pool's workers; without one the
+#' computation runs sequentially in the calling session.
+#'
+#' @param x A `fiber::bundle` (or a single `fiber::streamline`).
+#' @param y Optional. If given, the distances between `x` and `y` are computed
+#'   (rectangular), otherwise within `x` (square symmetric). Both must carry
+#'   per-point GMMs.
+#' @param pool Optional. A mizu pool handle (see `mizu::mizu_pool()`) whose
+#'   workers compute the pairwise distances in parallel. `NULL` (the default)
+#'   runs sequentially. The workers must have `bot` installed, and the mizu
+#'   package must be installed. Ignored (falling back to sequential) when mizu
+#'   is not available.
+#' @param ... Unused, for extensibility.
+#'
+#' @returns An object of class `dist` (like [stats::dist()]) when `y` is
+#'   missing, or a numeric matrix when `y` is given.
+#'
+#' @importFrom stats as.dist
+#' @export
+dist <- S7::new_generic("dist", "x", function(x, y = NULL, pool = NULL, ...) {
+  S7::S7_dispatch()
+})
+
+S7::method(dist, fiber::bundle) <- function(x, y = NULL, pool = NULL, ...) {
+  if (!is.null(y)) {
+    return(.pairwise_distance(x, y, pool = pool))
+  }
+  S <- length(x@streamlines)
+  d <- matrix(0, S, S)
+  if (S < 2L) {
+    return(stats::as.dist(d))
+  }
+  pairs <- which(lower.tri(d), arr.ind = TRUE)
+  vals <- .map_pair_distances(pairs, x@streamlines, x@streamlines, pool)
+  for (r in seq_len(nrow(pairs))) {
+    i <- pairs[r, 1L]
+    j <- pairs[r, 2L]
+    d[i, j] <- d[j, i] <- vals[r]
+  }
+  stats::as.dist(d)
+}
+
+S7::method(dist, fiber::streamline) <- function(x, y = NULL, pool = NULL, ...) {
+  if (is.null(y)) {
+    # distance of a streamline to itself is 0
+    return(0)
+  }
+  .pairwise_distance(x, y, pool = pool)
+}
+
+.pairwise_distance <- function(x, y, pool = NULL) {
+  Sx <- if (fiber::is_bundle(x)) x@streamlines else list(x)
+  Sy <- if (fiber::is_bundle(y)) y@streamlines else list(y)
+  pairs <- expand.grid(i = seq_along(Sx), j = seq_along(Sy))
+  vals <- .map_pair_distances(pairs, Sx, Sy, pool)
+  matrix(vals, nrow = length(Sx), ncol = length(Sy))
+}
+
+# Compute gmm_distance() over a data frame of (i, j) streamline index pairs.
+# With a mizu pool, the pairs are mapped over the pool's workers; the function
+# is serialized with its (small) enclosing environment, and the streamlines and
+# the pair indices travel as constant arguments / map input.
+.map_pair_distances <- function(pairs, Sx, Sy, pool) {
+  # normalise to a plain unnamed 2-column matrix (callers produce either a
+  # data frame from expand.grid() or a matrix from which(..., arr.ind=TRUE))
+  pairs <- unname(as.matrix(pairs))
+  f <- function(k, Sx, Sy) {
+    bot::gmm_distance(Sx[[pairs[k, 1L]]], Sy[[pairs[k, 2L]]])
+  }
+  if (is.null(pool) ||
+      !requireNamespace("mizu", quietly = TRUE) ||
+      !inherits(pool, "mizu_pool")) {
+    return(vapply(seq_len(nrow(pairs)), function(r) {
+      f(r, Sx, Sy)
+    }, numeric(1L)))
+  }
+  handle <- mizu::mizu_map(pool, seq_len(nrow(pairs)), f,
+                           Sx = Sx, Sy = Sy, .template = numeric(1L),
+                           .n_chunks = nrow(pairs))
+  mizu::mizu_collect(handle)
+}

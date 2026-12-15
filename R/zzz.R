@@ -1,19 +1,23 @@
-# Placeholder API for the bot package.
+# Package load-time setup (reticulate packaging guidance; see
+#   https://rstudio.github.io/reticulate/articles/package.html)
 #
-# NOTE: bot is under active development (v0.0.0.9000) and currently exposes no
-# API. `optimal_transport()` is a scaffold stub kept so that the tractoverse
-# meta-package can reference a real exported symbol from bot (its
-# `ignore_unused_imports()` in R/tractoverse-package.R does `bot::optimal_transport`),
-# which in turn keeps bot declared in `Imports:` without R CMD check flagging
-# it as an unused import. Replace this stub with the real implementation when
-# the bundle optimal transport methods land.
-
-#' Optimal transport between bundles
-#'
-#' Placeholder for the bundle optimal transport API. Not yet implemented.
-#'
-#' @return Not yet implemented; throws an error.
-#' @export
-optimal_transport <- function() {
-  stop("bot::optimal_transport() is not implemented yet.")
+#   * the Python dependency is declared with py_require() so a suitable
+#     environment can be set up or checked;
+#   * the ot.gmm module is imported lazily on first use (see `.gmm_py()` in
+#     R/python.R) and cached in the package namespace, so the package loads
+#     and documents cleanly even when `ot` is missing or Python is already
+#     initialized to an environment without it (e.g. the Positron console).
+#
+# py_require() must only run while Python is not yet initialized: once Python
+# runs (Positron initializes it eagerly to its managed interpreter), the
+# declaration triggers resilient resolving against that interpreter and can
+# print a misleading "no versions of ot / unsatisfiable" dump, or raise.
+.onLoad <- function(libname, pkgname) {
+  S7::methods_register()
+  if (!reticulate::py_available(initialize = FALSE)) {
+    tryCatch(
+      reticulate::py_require("ot"),
+      error = function(e) NULL
+    )
+  }
 }
