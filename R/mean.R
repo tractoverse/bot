@@ -61,7 +61,7 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L) {
   out
 }
 
-#' Mean streamline of a bundle in the GMM-OT sense
+#' [mean()] method for `bundle` objects
 #'
 #' @description
 #' Returns the mean streamline of a bundle, where the mean is computed
@@ -83,6 +83,10 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L) {
 #' @returns A `fiber::streamline` carrying the mean per-point GMMs in
 #'   `@point_data`.
 #'
+#' @seealso [mean()]
+#' @name mean-fiber-bundle-method
+#' @aliases mean,fiber::bundle-method
+#' @usage NULL
 #' @export
 S7::method(mean, fiber::bundle) <- function(x, n_points = NULL, ...) {
   .mean_streamline(x, n_points = n_points)

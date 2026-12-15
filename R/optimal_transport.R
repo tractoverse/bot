@@ -16,7 +16,7 @@
 #' meta-package. The bundle optimal transport API is now implemented: use
 #' [gmm_distance()] for the GMM-OT distance between two streamlines or bundles,
 #' and [mean()] (the `mean,fiber::bundle-method`, see
-#' `?mean.fiber..bundle-method` in the rendered manual) for the mean per-point
+#' `?mean-fiber-bundle-method` in the rendered manual) for the mean per-point
 #' GMMs of a bundle. The methods are documented on their own pages:
 #' [gmm_distance()], [dist()], [mean()], [gmm_view()], [gmm_set()].
 #'

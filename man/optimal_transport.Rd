@@ -23,7 +23,7 @@ Deprecated placeholder kept for backward compatibility with the tractoverse
 meta-package. The bundle optimal transport API is now implemented: use
 \code{\link[=gmm_distance]{gmm_distance()}} for the GMM-OT distance between two streamlines or bundles,
 and \code{\link[=mean]{mean()}} (the \verb{mean,fiber::bundle-method}, see
-\code{?mean.fiber..bundle-method} in the rendered manual) for the mean per-point
+\code{?mean-fiber-bundle-method} in the rendered manual) for the mean per-point
 GMMs of a bundle. The methods are documented on their own pages:
 \code{\link[=gmm_distance]{gmm_distance()}}, \code{\link[=dist]{dist()}}, \code{\link[=mean]{mean()}}, \code{\link[=gmm_view]{gmm_view()}}, \code{\link[=gmm_set]{gmm_set()}}.
 }
