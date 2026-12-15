@@ -1,5 +1,8 @@
 library(tinytest)
 library(bot)
+if (!reticulate::py_module_available("ot")) {
+  exit_file("Python ot module not available")
+}
 
 # ---- deprecated `optimal_transport()` wrapper -------------------------------
 
