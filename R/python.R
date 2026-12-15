@@ -3,7 +3,8 @@
 # (https://rstudio.github.io/reticulate/articles/package.html):
 #
 #   * the Python dependency is declared with `reticulate::py_require()` in
-#     `.onLoad()`;
+#     `.onLoad()` — note the *distribution* name "POT" (PyPI), not the module
+#     name "ot"; reticulate resolves `py_require()` with uv;
 #   * the module is imported *lazily on first use* and cached in the package
 #     namespace (`ot_gmm`). This keeps the package loadable and documentable
 #     even when `ot` is missing or Python is already initialized to an

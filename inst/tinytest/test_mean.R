@@ -85,6 +85,19 @@ m_ba <- mean(fiber::bundle(streamlines = list(B = sl_B, A = sl_A)))
 expect_equal(m_ab@points, m_ba@points, tolerance = 1e-8)
 expect_equal(as.integer(m_ab@point_data$gmm_k), as.integer(m_ba@point_data$gmm_k))
 
+# ---- n_points argument: resamples onto the requested grid -------------------
+
+b_pts <- fiber::bundle(streamlines = list(A = sl_A, B = sl_B))
+m_np <- mean(b_pts, n_points = 9L)
+expect_equal(m_np@n_points, 9L)
+# both streamlines share the same point path, so the mean path is the common
+# path resampled to 9 points (not the original 5-point path)
+expect_equal(m_np@points,
+             fiber::reparametrize(sl_A, n_points = 9L)@points,
+             tolerance = 1e-8)
+expect_equal(gmm_view(m_np, drop_zeros = FALSE)$covs[1, 1, , ],
+             diag(3) * ((sqrt(2) + 2) / 2)^2, tolerance = 1e-2)
+
 # ---- errors ----------------------------------------------------------------
 
 empty <- fiber::bundle(streamlines = list())

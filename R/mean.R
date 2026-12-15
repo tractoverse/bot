@@ -76,13 +76,15 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L) {
 #' the mean point path.
 #'
 #' @param x A `fiber::bundle` of GMM-valued streamlines.
+#' @param n_points Optional. If given, every streamline is resampled onto
+#'   exactly this many points before the mean is computed.
 #' @param ... Unused, for extensibility.
 #'
 #' @returns A `fiber::streamline` carrying the mean per-point GMMs in
 #'   `@point_data`.
 #'
 #' @export
-S7::method(mean, fiber::bundle) <- function(x, ...) {
-  .mean_streamline(x)
+S7::method(mean, fiber::bundle) <- function(x, n_points = NULL, ...) {
+  .mean_streamline(x, n_points = n_points)
 }
 

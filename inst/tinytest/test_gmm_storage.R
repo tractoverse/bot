@@ -96,6 +96,52 @@ expect_equal(as.integer(sl5@point_data$gmm_k), c(1L, 2L, 1L))
 plain <- fiber::streamline(cbind(X = 1:3, Y = 1:3, Z = 1:3))
 expect_error(gmm_view(plain))
 
+# gmm_view with K == 0 (gmm_k key present, no gmm_w_* keys)
+slK0 <- fiber::streamline(cbind(X = 1:3, Y = 1:3, Z = 1:3))
+slK0@point_data$gmm_k <- as.numeric(1:3)
+gv0 <- gmm_view(slK0)
+expect_equal(gv0$means, slK0@points)
+expect_null(gv0$covs)
+expect_null(gv0$w)
+
+# ---- name/covency helpers ----------------------------------------------------
+
+expect_equal(bot:::.gmm_k_name(), "gmm_k")
+expect_equal(bot:::.gmm_w_name(2), "gmm_w_2")
+expect_equal(bot:::.gmm_cov_name("12", 3), "gmm_12_3")
+expect_equal(bot:::.covs_mat(c(1, 2, 3, 4, 5, 6)),
+             matrix(c(1, 2, 3, 2, 4, 5, 3, 5, 6), 3L, 3L))
+expect_equal(bot:::.covs_mat_to_vec(bot:::.covs_mat(1:6)), c(1, 2, 3, 4, 5, 6))
+
+# ---- gmm_set: list-of-P-lists input and empty per-point components ----------
+
+# (f) covs as a list of P lists of K matrices
+covs_ll <- list(
+  list(diag(3), diag(3) * 2),
+  list(diag(3) * 3)
+)
+w_ll <- list(c(0.5, 0.5), 1)
+sl6 <- bot::gmm_set(fiber::streamline(cbind(X = 1:2, Y = 1:2, Z = 1:2)),
+                    covs = covs_ll, w = w_ll)
+gv6 <- gmm_view(sl6, drop_zeros = FALSE)
+expect_equal(gv6$covs[1, 1, , ], diag(3))
+expect_equal(gv6$covs[2, 1, , ], diag(3) * 3)
+expect_equal(gv6$w[1, ], c(0.5, 0.5))
+
+# (g) a point with zero components (empty list) roundtrips
+sl7 <- bot::gmm_set(fiber::streamline(cbind(X = 1:2, Y = 1:2, Z = 1:2)),
+                    covs = list(list(), list(diag(3) * 2)), w = list(1, 1))
+gv7 <- gmm_view(sl7, drop_zeros = FALSE)
+expect_equal(as.integer(sl7@point_data$gmm_k), c(1L, 1L))
+expect_equal(gv7$covs[1, , , ], matrix(0, 3, 3))
+
+# ---- gmm_set: invalid inputs error -------------------------------------------
+
+expect_error(bot::gmm_set(plain, covs = "junk", w = list(1)),
+             pattern = "`covs` must be")
+expect_error(bot::gmm_set(plain, covs = array(diag(3), c(3, 1, 3, 3)), w = "junk"),
+             pattern = "`w` must be")
+
 # ---- .fix_gmm_k_after_reparam ----------------------------------------------
 
 # a streamline whose component count varies across points (2 at the start,

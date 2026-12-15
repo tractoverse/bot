@@ -80,3 +80,20 @@ expect_equal(dim(m_b), c(3L, 2L))
 
 # dist on a single streamline is 0
 expect_equal(dist(s1), 0)
+
+# dist on a 1-streamline bundle returns the zero dist of length 0
+b_1 <- fiber::bundle(streamlines = list(a = s1))
+d_1 <- dist(b_1)
+expect_true(inherits(d_1, "dist"))
+expect_equal(length(d_1), 0)
+
+# gmm_distance with an explicit n_points resamples both inputs onto it
+d_np <- gmm_distance(s1, s2, n_points = 20L)
+expect_true(is.finite(d_np))
+expect_equal(d_np, gmm_distance(s2, s1, n_points = 20L), tolerance = 1e-6)
+# n_points = current count leaves the streamline untouched (identity result)
+expect_equal(gmm_distance(s1, s1, n_points = s1@n_points), 0, tolerance = 1e-8)
+
+# gmm_distance on an empty bundle errors
+expect_error(gmm_distance(fiber::bundle(streamlines = list()), s1),
+             pattern = "Empty bundle")
