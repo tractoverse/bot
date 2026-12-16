@@ -1,4 +1,4 @@
-# bot-api: the bot API in detail
+# The bot API in detail
 
 This vignette is for developers and power users. It describes the API
 surface of **bot**, the storage convention behind the scenes, and the

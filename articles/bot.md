@@ -1,4 +1,4 @@
-# bot: GMM optimal transport between fiber bundles
+# GMM optimal transport between fiber bundles
 
 ## Introduction
 
