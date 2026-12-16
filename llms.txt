@@ -19,18 +19,103 @@ You can install the development version of bot from
 remotes::install_github("tractoverse/bot")
 ```
 
+## Bundle optimal transport
+
+bot works with
+[`fiber::streamline`](https://tractoverse.github.io/fiber/reference/streamline.html)
+and
+[`fiber::bundle`](https://tractoverse.github.io/fiber/reference/bundle.html)
+objects that carry a per-point Gaussian mixture model (GMM) in their
+`@point_data` slot. Each GMM is centred at its streamline point, so the
+component means are implicit: bot stores the component counts (`gmm_k`)
+and, for each component, the weights (`gmm_w_<j>`) and the
+upper-triangular entries of the covariance (`gmm_<ll>_<j>`).
+
+- [`gmm_set()`](https://tractoverse.github.io/bot/reference/gmm_set.html)
+  stores per-point GMMs on a streamline.
+- [`gmm_view()`](https://tractoverse.github.io/bot/reference/gmm_view.html)
+  extracts them as `ot.gmm`-shaped arrays (means, covariances, weights).
+
+The distances between streamlines and bundles are computed with the
+Gaussian mixture optimal transport distance of Delon and Desolneux,
+using the `ot.gmm` module of the Python Optimal Transport (POT) library:
+
+- [`gmm_distance(x, y)`](https://tractoverse.github.io/bot/reference/gmm_distance.html)
+  returns the GMM-OT distance between two streamlines or bundles. Both
+  inputs are resampled onto a common grid and the pointwise squared
+  GMM-OT distance is integrated along the streamlines.
+- [`dist(x)`](https://tractoverse.github.io/bot/reference/dist.html)
+  returns the pairwise distance matrix (as a `dist` object) within a
+  bundle, or the rectangular matrix against a second argument. A
+  [mizu](https://mizubr.github.io/mizu/) pool can be passed to
+  parallelise the pairwise computations.
+
+Statistical summaries:
+
+- [`mean(x)`](https://tractoverse.github.io/bot/reference/mean-fiber-bundle-method.html)
+  returns the mean streamline of a bundle: the pointwise mean locations
+  and, at each point, the GMM-OT barycenter of the per-point GMMs
+  (`ot.gmm.gmm_barycenter_fixed_point`).
+
+## Example
+
+``` r
+
+library(bot)
+
+# a streamline with one 2-component GMM per point
+sl <- fiber::streamline(cbind(
+  X = seq(0, 1, length.out = 10),
+  Y = seq(0, 2, length.out = 10),
+  Z = seq(0, 0.5, length.out = 10)
+))
+covs <- array(0, c(10, 2, 3, 3))
+w <- matrix(0, 10, 2)
+for (i in 1:10) {
+  covs[i, 1, , ] <- diag(3)
+  covs[i, 2, , ] <- 2 * diag(3)
+  w[i, ] <- c(0.5, 0.5)
+}
+sl <- gmm_set(sl, covs = covs, w = w)
+
+# distance between two streamlines (or bundles)
+d <- gmm_distance(sl, sl)
+d
+
+# pairwise distances within a bundle
+b <- fiber::bundle(streamlines = list(sl, sl))
+dist(b)
+
+# mean streamline of a bundle
+m <- mean(b)
+```
+
 ## Status
 
-**bot** is under active development (v0.0.0.9000) and does not yet
-expose a stable API. The bundle optimal transport methods it will
-implement are still being designed. Meanwhile, the slot for this role in
-the [tractoverse](https://tractoverse.github.io/) family is reserved by
-a placeholder export.
+**bot** is under active development (v0.1.0). The core API — GMM
+storage, distances and the bundle mean — is implemented and tested;
+clustering and other statistical methods are planned.
 
 # Package index
 
 ## All functions
 
-- [`optimal_transport()`](https://tractoverse.github.io/bot/reference/optimal_transport.md)
-  : Optimal transport between bundles
+- [`dist()`](https://tractoverse.github.io/bot/reference/dist.md) :
+  Pairwise distances between GMM-valued streamlines
+
+- [`gmm_distance()`](https://tractoverse.github.io/bot/reference/gmm_distance.md)
+  : Distance between two GMM-valued streamlines or bundles
+
+- [`gmm_set()`](https://tractoverse.github.io/bot/reference/gmm_set.md)
+  : Store per-point GMM parameters on a streamline
+
+- [`gmm_view()`](https://tractoverse.github.io/bot/reference/gmm_view.md)
+  : View the per-point GMM parameters of a streamline
+
+- [`mean-fiber-bundle-method`](https://tractoverse.github.io/bot/reference/mean-fiber-bundle-method.md)
+  [`mean,fiber::bundle-method`](https://tractoverse.github.io/bot/reference/mean-fiber-bundle-method.md)
+  :
+
+  [`mean()`](https://rdrr.io/r/base/mean.html) method for `bundle`
+  objects
 

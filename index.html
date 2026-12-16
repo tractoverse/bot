@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="index.html">bot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -70,9 +70,64 @@
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"tractoverse/bot"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
+<h2 id="bundle-optimal-transport">Bundle optimal transport<a class="anchor" aria-label="anchor" href="#bundle-optimal-transport"></a>
+</h2>
+<p>bot works with <code><a href="https://tractoverse.github.io/fiber/reference/streamline.html" class="external-link">fiber::streamline</a></code> and <code><a href="https://tractoverse.github.io/fiber/reference/bundle.html" class="external-link">fiber::bundle</a></code> objects that carry a per-point Gaussian mixture model (GMM) in their <code>@point_data</code> slot. Each GMM is centred at its streamline point, so the component means are implicit: bot stores the component counts (<code>gmm_k</code>) and, for each component, the weights (<code>gmm_w_&lt;j&gt;</code>) and the upper-triangular entries of the covariance (<code>gmm_&lt;ll&gt;_&lt;j&gt;</code>).</p>
+<ul>
+<li>
+<a href="https://tractoverse.github.io/bot/reference/gmm_set.html"><code>gmm_set()</code></a> stores per-point GMMs on a streamline.</li>
+<li>
+<a href="https://tractoverse.github.io/bot/reference/gmm_view.html"><code>gmm_view()</code></a> extracts them as <code>ot.gmm</code>-shaped arrays (means, covariances, weights).</li>
+</ul>
+<p>The distances between streamlines and bundles are computed with the Gaussian mixture optimal transport distance of Delon and Desolneux, using the <code>ot.gmm</code> module of the Python Optimal Transport (POT) library:</p>
+<ul>
+<li>
+<a href="https://tractoverse.github.io/bot/reference/gmm_distance.html"><code>gmm_distance(x, y)</code></a> returns the GMM-OT distance between two streamlines or bundles. Both inputs are resampled onto a common grid and the pointwise squared GMM-OT distance is integrated along the streamlines.</li>
+<li>
+<a href="https://tractoverse.github.io/bot/reference/dist.html"><code>dist(x)</code></a> returns the pairwise distance matrix (as a <code>dist</code> object) within a bundle, or the rectangular matrix against a second argument. A <a href="https://mizubr.github.io/mizu/" class="external-link">mizu</a> pool can be passed to parallelise the pairwise computations.</li>
+</ul>
+<p>Statistical summaries:</p>
+<ul>
+<li>
+<a href="https://tractoverse.github.io/bot/reference/mean-fiber-bundle-method.html"><code>mean(x)</code></a> returns the mean streamline of a bundle: the pointwise mean locations and, at each point, the GMM-OT barycenter of the per-point GMMs (<code>ot.gmm.gmm_barycenter_fixed_point</code>).</li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="example">Example<a class="anchor" aria-label="anchor" href="#example"></a>
+</h2>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/tractoverse/bot" class="external-link">bot</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># a streamline with one 2-component GMM per point</span></span>
+<span><span class="va">sl</span> <span class="op">&lt;-</span> <span class="fu">fiber</span><span class="fu">::</span><span class="fu"><a href="https://tractoverse.github.io/fiber/reference/streamline.html" class="external-link">streamline</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span></span>
+<span>  X <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, length.out <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>,</span>
+<span>  Y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">2</span>, length.out <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>,</span>
+<span>  Z <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.5</span>, length.out <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span>
+<span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">covs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/array.html" class="external-link">array</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">w</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">10</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">i</span> <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">10</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">covs</span><span class="op">[</span><span class="va">i</span>, <span class="fl">1</span>, , <span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span>
+<span>  <span class="va">covs</span><span class="op">[</span><span class="va">i</span>, <span class="fl">2</span>, , <span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span>
+<span>  <span class="va">w</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">0.5</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">sl</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gmm_set.html">gmm_set</a></span><span class="op">(</span><span class="va">sl</span>, covs <span class="op">=</span> <span class="va">covs</span>, w <span class="op">=</span> <span class="va">w</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># distance between two streamlines (or bundles)</span></span>
+<span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">sl</span>, <span class="va">sl</span><span class="op">)</span></span>
+<span><span class="va">d</span></span>
+<span></span>
+<span><span class="co"># pairwise distances within a bundle</span></span>
+<span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu">fiber</span><span class="fu">::</span><span class="fu"><a href="https://tractoverse.github.io/fiber/reference/bundle.html" class="external-link">bundle</a></span><span class="op">(</span>streamlines <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">sl</span>, <span class="va">sl</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/dist.html">dist</a></span><span class="op">(</span><span class="va">b</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># mean streamline of a bundle</span></span>
+<span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">b</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
 <h2 id="status">Status<a class="anchor" aria-label="anchor" href="#status"></a>
 </h2>
-<p><strong>bot</strong> is under active development (v0.0.0.9000) and does not yet expose a stable API. The bundle optimal transport methods it will implement are still being designed. Meanwhile, the slot for this role in the <a href="https://tractoverse.github.io/" class="external-link">tractoverse</a> family is reserved by a placeholder export.</p>
+<p><strong>bot</strong> is under active development (v0.1.0). The core API — GMM storage, distances and the bundle mean — is implemented and tested; clustering and other statistical methods are planned.</p>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">
@@ -112,7 +167,7 @@
 <ul class="list-unstyled">
 <li><a href="https://github.com/tractoverse/bot/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/tractoverse/bot/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check"></a></li>
 <li><a href="https://app.codecov.io/gh/tractoverse/bot" class="external-link"><img src="https://codecov.io/gh/tractoverse/bot/graph/badge.svg" alt="Codecov test coverage"></a></li>
-<li><a href="https://github.com/tractoverse/bot/actions/workflows/pkgdown.yaml" class="external-link"><img src="https://github.com/tractoverse/bot/actions/workflows/pkgdown.yaml/badge.svg" alt="pkgdown"></a></li>
+<li><a href="https://app.codecov.io/gh/tractoverse/bot" class="external-link"><img src="https://github.com/tractoverse/bot/actions/workflows/pkgdown.yaml/badge.svg" alt="pkgdown"></a></li>
 </ul>
 </div>
 
