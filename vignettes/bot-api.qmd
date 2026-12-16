@@ -1,7 +1,7 @@
 ---
-title: "bot-api: the bot API in detail"
+title: "The bot API in detail"
 vignette: >
-  %\VignetteIndexEntry{bot-api: the bot API in detail}
+  %\VignetteIndexEntry{The bot API in detail}
   %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 format: html

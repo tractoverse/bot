@@ -1,7 +1,7 @@
 ---
-title: "bot: GMM optimal transport between fiber bundles"
+title: "GMM optimal transport between fiber bundles"
 vignette: >
-  %\VignetteIndexEntry{bot: GMM optimal transport between fiber bundles}
+  %\VignetteIndexEntry{GMM optimal transport between fiber bundles}
   %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 format: html
