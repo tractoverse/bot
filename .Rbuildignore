@@ -1,5 +1,6 @@
 ^bot\.Rproj$
 ^\.Rproj\.user$
+^AGENTS\.md$
 ^\.github$
 ^README\.qmd$
 ^_pkgdown\.yml$

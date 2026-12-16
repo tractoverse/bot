@@ -1,6 +1,6 @@
 Package: bot
 Title: Bundle Optimal Transport
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: 
     person("Aymeric", "Stamm", , "aymeric.stamm@cnrs.fr", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-8725-3654"))
@@ -10,8 +10,17 @@ Description: Statistical methods for diffusion MRI tractography data,
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 8.0.0
+Depends: 
+    R (>= 4.1)
+Imports: 
+    S7,
+    fiber,
+    reticulate,
+    stats
 Suggests: 
-    pkgdown
+    mizu,
+    pkgdown,
+    tinytest
 URL: https://github.com/tractoverse/bot, https://tractoverse.github.io/bot/
 BugReports: https://github.com/tractoverse/bot/issues
+Config/roxygen2/version: 8.1.2
