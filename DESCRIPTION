@@ -12,7 +12,10 @@ Description: Computes Gaussian mixture optimal transport (GMM-OT)
     two bundles, and the GMM-OT barycentric mean streamline of a
     bundle. Computations use the Gaussian mixture module of the Python
     Optimal Transport (POT) library through 'reticulate'. Part of the
-    'tractoverse' family of packages.
+    'tractoverse' family of packages. References: Delon, J. and
+    Desolneux, A. (2020) "A Wasserstein-type distance in the space of
+    Gaussian mixture models", Journal of Mathematical Imaging and
+    Vision, 62(9), 1360-1372.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
