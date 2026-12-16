@@ -46,32 +46,6 @@ expect_true(!is.null(bot:::.gmm_cache$ot_gmm))
 m2 <- bot:::.gmm_py()
 expect_identical(m1, m2)
 
-# the error branch: when the module is unavailable, .gmm_py() raises bot's
-# informative error (not a bare ModuleNotFoundError). Exercised in a clean
-# subprocess against a Python interpreter without `ot`, because mutating
-# reticulate's locked namespace in-process is fragile. Skipped on platforms
-# without a guaranteed system python3 (e.g. Windows).
-if (.Platform$OS.type == "unix" && nzchar(Sys.which("python3"))) {
-  script <- tempfile(fileext = ".R")
-  writeLines(c(
-    "library(bot)",
-    "res <- tryCatch(bot:::.gmm_py(), error = identity)",
-    "if (inherits(res, 'error')) {",
-    "  cat('HIT\\n')",
-    "  cat(conditionMessage(res), '\\n')",
-    "} else cat('MISS\\n')"
-  ), script)
-  out <- suppressWarnings(system2(
-    "Rscript", c("--vanilla", shQuote(script)),
-    stdout = TRUE, stderr = TRUE,
-    env = c("RETICULATE_PYTHON=/usr/bin/python3")
-  ))
-  unlink(script)
-  # the subprocess must have hit the informative error mentioning the module
-  expect_true(any(grepl("^HIT$", out)))
-  expect_true(any(grepl("ot", out, fixed = TRUE)))
-}
-
 # The error branch, traced in-process for coverage (a subprocess is invisible
 # to covr): with the cache cleared and py_module_available() mocked to FALSE,
 # .gmm_py() must raise the informative error, and the "Active Python" suffix

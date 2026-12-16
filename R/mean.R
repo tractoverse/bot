@@ -75,10 +75,10 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L) {
 #' initialised from the GMM of the streamline closest (in GMM-OT distance) to
 #' the mean point path.
 #'
-#' @param x A `fiber::bundle` of GMM-valued streamlines.
-#' @param n_points Optional. If given, every streamline is resampled onto
-#'   exactly this many points before the mean is computed.
-#' @param ... Unused, for extensibility.
+#' `x` must be a `fiber::bundle` of GMM-valued streamlines. The optional
+#' `n_points` forces every streamline onto exactly this many points before the
+#' mean is computed; by default the maximally-resampled grid is used. Further
+#' arguments in `...` are unused and only kept for extensibility.
 #'
 #' @returns A `fiber::streamline` carrying the mean per-point GMMs in
 #'   `@point_data`.

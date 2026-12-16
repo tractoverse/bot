@@ -4,14 +4,6 @@
 \alias{mean-fiber-bundle-method}
 \alias{mean,fiber::bundle-method}
 \title{\code{\link[=mean]{mean()}} method for \code{bundle} objects}
-\arguments{
-\item{x}{A \code{fiber::bundle} of GMM-valued streamlines.}
-
-\item{n_points}{Optional. If given, every streamline is resampled onto
-exactly this many points before the mean is computed.}
-
-\item{...}{Unused, for extensibility.}
-}
 \value{
 A \code{fiber::streamline} carrying the mean per-point GMMs in
 \verb{@point_data}.
@@ -27,6 +19,11 @@ arithmetic mean of the resampled coordinates, and at each point the
 per-point GMMs are averaged with the GMM-OT barycenter. The barycenter is
 initialised from the GMM of the streamline closest (in GMM-OT distance) to
 the mean point path.
+
+\code{x} must be a \code{fiber::bundle} of GMM-valued streamlines. The optional
+\code{n_points} forces every streamline onto exactly this many points before the
+mean is computed; by default the maximally-resampled grid is used. Further
+arguments in \code{...} are unused and only kept for extensibility.
 }
 \seealso{
 \code{\link[=mean]{mean()}}
