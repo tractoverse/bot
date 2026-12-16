@@ -50,3 +50,31 @@ gmm_distance(x, y, n_points = NULL, ...)
 A single non-negative number when both `x` and `y` are streamlines;
 otherwise a matrix of pairwise distances (see
 [`dist()`](https://tractoverse.github.io/bot/reference/dist.md)).
+
+## Examples
+
+``` r
+sl <- fiber::streamline(cbind(
+  X = seq(0, 1, length.out = 8),
+  Y = seq(0, 2, length.out = 8),
+  Z = seq(0, 0.5, length.out = 8)
+))
+covs <- array(0, c(8, 2, 3, 3))
+for (i in 1:8) {
+  covs[i, 1, , ] <- diag(3)
+  covs[i, 2, , ] <- 2 * diag(3)
+}
+sl <- gmm_set(sl, covs = covs, w = c(0.5, 0.5))
+gmm_distance(sl, sl)
+#> [1] 0
+sl2 <- gmm_set(
+  fiber::streamline(cbind(
+    X = seq(0, 2, length.out = 8),
+    Y = seq(0, 2, length.out = 8),
+    Z = seq(0, 0.5, length.out = 8)
+  )),
+  covs = covs, w = c(0.5, 0.5)
+)
+gmm_distance(sl, sl2)
+#> [1] 0.9324036
+```

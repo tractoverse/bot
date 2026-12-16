@@ -27,3 +27,37 @@ carrying the mean per-point GMMs in `@point_data`.
 ## See also
 
 [`mean()`](https://rdrr.io/r/base/mean.html)
+
+## Examples
+
+``` r
+sl <- fiber::streamline(cbind(
+  X = seq(0, 1, length.out = 8),
+  Y = seq(0, 2, length.out = 8),
+  Z = seq(0, 0.5, length.out = 8)
+))
+covs <- array(0, c(8, 2, 3, 3))
+for (i in 1:8) {
+  covs[i, 1, , ] <- diag(3)
+  covs[i, 2, , ] <- 2 * diag(3)
+}
+sl <- gmm_set(sl, covs = covs, w = c(0.5, 0.5))
+sl2 <- gmm_set(
+  fiber::streamline(cbind(
+    X = seq(0, 2, length.out = 8),
+    Y = seq(0, 2, length.out = 8),
+    Z = seq(0, 0.5, length.out = 8)
+  )),
+  covs = covs, w = c(0.5, 0.5)
+)
+m <- mean(fiber::bundle(streamlines = list(sl, sl2)))
+m
+#> 
+#> ── Object of class `fiber::streamline()` with 8 points. ──
+#> 
+#> • Point attributes: "gmm_k", "gmm_w_1", "gmm_w_2", "gmm_11_1", "gmm_12_1",
+#>   "gmm_13_1", "gmm_22_1", "gmm_23_1", "gmm_33_1", "gmm_11_2", "gmm_12_2",
+#>   "gmm_13_2", "gmm_22_2", "gmm_23_2", and "gmm_33_2"
+#> • Streamline attributes: none
+#>  
+```

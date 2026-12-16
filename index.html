@@ -15,8 +15,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Bundle Optimal Transport">
-<meta name="description" content="Statistical methods for diffusion MRI tractography data, centered on optimal transport between fiber bundles. Part of the tractoverse family of packages.">
-<meta property="og:description" content="Statistical methods for diffusion MRI tractography data, centered on optimal transport between fiber bundles. Part of the tractoverse family of packages.">
+<meta name="description" content="Computes Gaussian mixture optimal transport (GMM-OT) distances and barycenters between fiber bundles, i.e. sets of streamlines carrying a per-point Gaussian mixture model, from diffusion magnetic resonance imaging (MRI) tractography data. Provides pairwise distance matrices, the GMM-OT distance between two bundles, and the GMM-OT barycentric mean streamline of a bundle. Computations use the Gaussian mixture module of the Python Optimal Transport (POT) library through reticulate. Part of the tractoverse family of packages.">
+<meta property="og:description" content="Computes Gaussian mixture optimal transport (GMM-OT) distances and barycenters between fiber bundles, i.e. sets of streamlines carrying a per-point Gaussian mixture model, from diffusion magnetic resonance imaging (MRI) tractography data. Provides pairwise distance matrices, the GMM-OT distance between two bundles, and the GMM-OT barycentric mean streamline of a bundle. Computations use the Gaussian mixture module of the Python Optimal Transport (POT) library through reticulate. Part of the tractoverse family of packages.">
 <meta property="og:image" content="https://tractoverse.github.io/bot/logo.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
@@ -37,7 +37,16 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
+<li class="nav-item"><a class="nav-link" href="articles/bot.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
+<li><a class="dropdown-item" href="articles/bot-api.html">bot-api: the bot API in detail</a></li>
+    <li><a class="dropdown-item" href="articles/bot-benchmark.html">Benchmarking pairwise GMM-OT distances with a mizu pool</a></li>
+  </ul>
+</li>
+<li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
       </ul>
 <ul class="navbar-nav">
 <li class="nav-item"><form class="form-inline" role="search">
@@ -158,7 +167,7 @@
 <div class="developers">
 <h2 data-toc-skip>Developers</h2>
 <ul class="list-unstyled">
-<li>Aymeric Stamm <br><small class="roles"> Author, maintainer </small> <a href="https://orcid.org/0000-0002-8725-3654" target="orcid.widget" aria-label="ORCID" class="external-link"><span class="fab fa-orcid orcid" aria-hidden="true"></span></a>  </li>
+<li>Aymeric Stamm <br><small class="roles"> Author, maintainer, copyright holder </small> <a href="https://orcid.org/0000-0002-8725-3654" target="orcid.widget" aria-label="ORCID" class="external-link"><span class="fab fa-orcid orcid" aria-hidden="true"></span></a>  </li>
 </ul>
 </div>
 

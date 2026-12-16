@@ -57,3 +57,31 @@ dist(x, y = NULL, pool = NULL, ...)
 An object of class `dist` (like
 [`stats::dist()`](https://rdrr.io/r/stats/dist.html)) when `y` is
 missing, or a numeric matrix when `y` is given.
+
+## Examples
+
+``` r
+sl <- fiber::streamline(cbind(
+  X = seq(0, 1, length.out = 8),
+  Y = seq(0, 2, length.out = 8),
+  Z = seq(0, 0.5, length.out = 8)
+))
+covs <- array(0, c(8, 2, 3, 3))
+for (i in 1:8) {
+  covs[i, 1, , ] <- diag(3)
+  covs[i, 2, , ] <- 2 * diag(3)
+}
+sl <- gmm_set(sl, covs = covs, w = c(0.5, 0.5))
+sl2 <- gmm_set(
+  fiber::streamline(cbind(
+    X = seq(0, 2, length.out = 8),
+    Y = seq(0, 2, length.out = 8),
+    Z = seq(0, 0.5, length.out = 8)
+  )),
+  covs = covs, w = c(0.5, 0.5)
+)
+b <- fiber::bundle(streamlines = list(sl, sl2))
+dist(b)
+#>           1
+#> 2 0.9324036
+```
