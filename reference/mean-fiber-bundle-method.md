@@ -31,6 +31,7 @@ carrying the mean per-point GMMs in `@point_data`.
 ## Examples
 
 ``` r
+if (FALSE) { # reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("ot.gmm")
 sl <- fiber::streamline(cbind(
   X = seq(0, 1, length.out = 8),
   Y = seq(0, 2, length.out = 8),
@@ -52,12 +53,5 @@ sl2 <- gmm_set(
 )
 m <- mean(fiber::bundle(streamlines = list(sl, sl2)))
 m
-#> 
-#> ── Object of class `fiber::streamline()` with 8 points. ──
-#> 
-#> • Point attributes: "gmm_k", "gmm_w_1", "gmm_w_2", "gmm_11_1", "gmm_12_1",
-#>   "gmm_13_1", "gmm_22_1", "gmm_23_1", "gmm_33_1", "gmm_11_2", "gmm_12_2",
-#>   "gmm_13_2", "gmm_22_2", "gmm_23_2", and "gmm_33_2"
-#> • Streamline attributes: none
-#>  
+}
 ```

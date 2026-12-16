@@ -54,6 +54,7 @@ otherwise a matrix of pairwise distances (see
 ## Examples
 
 ``` r
+if (FALSE) { # reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("ot.gmm")
 sl <- fiber::streamline(cbind(
   X = seq(0, 1, length.out = 8),
   Y = seq(0, 2, length.out = 8),
@@ -66,7 +67,6 @@ for (i in 1:8) {
 }
 sl <- gmm_set(sl, covs = covs, w = c(0.5, 0.5))
 gmm_distance(sl, sl)
-#> [1] 0
 sl2 <- gmm_set(
   fiber::streamline(cbind(
     X = seq(0, 2, length.out = 8),
@@ -76,5 +76,5 @@ sl2 <- gmm_set(
   covs = covs, w = c(0.5, 0.5)
 )
 gmm_distance(sl, sl2)
-#> [1] 0.9324036
+}
 ```

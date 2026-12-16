@@ -125,32 +125,35 @@
 </div>
 </section><section class="level2"><h2 id="distances-between-streamlines-and-bundles">Distances between streamlines and bundles<a class="anchor" aria-label="anchor" href="#distances-between-streamlines-and-bundles"></a>
 </h2>
-<p>The GMM-OT distance between two streamlines compares the two GMMs attached to each arc-length position. Both streamlines are first resampled onto a common number of points, then the squared pointwise GMM-OT distances are integrated with the trapezoidal rule:</p>
+<p>The GMM-OT distance between two streamlines compares the two GMMs attached to each arc-length position. Both streamlines are first resampled onto a common number of points, then the squared pointwise GMM-OT distances are integrated with the trapezoidal rule (requires the Python <code>ot</code> module; skipped when POT is not installed):</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">sl</span>, <span class="va">sl</span><span class="op">)</span>   <span class="co"># distance of a streamline to itself</span></span>
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/py_module_available.html" class="external-link">py_module_available</a></span><span class="op">(</span><span class="st">"ot.gmm"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">sl</span>, <span class="va">sl</span><span class="op">)</span>   <span class="co"># distance of a streamline to itself</span></span>
+<span><span class="op">}</span></span>
 <span><span class="co">#&gt; [1] 1.063295e-08</span></span></code></pre></div>
 </div>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">sl2</span> <span class="op">&lt;-</span> <span class="fu">fiber</span><span class="fu">::</span><span class="fu"><a href="https://tractoverse.github.io/fiber/reference/streamline.html" class="external-link">streamline</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span></span>
-<span>  X <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">2</span>, length.out <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>,</span>
-<span>  Y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">2</span>, length.out <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>,</span>
-<span>  Z <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.5</span>, length.out <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span>
-<span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">sl2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gmm_set.html">gmm_set</a></span><span class="op">(</span><span class="va">sl2</span>, covs <span class="op">=</span> <span class="va">covs</span>, w <span class="op">=</span> <span class="va">w</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">sl</span>, <span class="va">sl2</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/py_module_available.html" class="external-link">py_module_available</a></span><span class="op">(</span><span class="st">"ot.gmm"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">sl2</span> <span class="op">&lt;-</span> <span class="fu">fiber</span><span class="fu">::</span><span class="fu"><a href="https://tractoverse.github.io/fiber/reference/streamline.html" class="external-link">streamline</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span></span>
+<span>    X <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">2</span>, length.out <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>,</span>
+<span>    Y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">2</span>, length.out <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>,</span>
+<span>    Z <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.5</span>, length.out <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span>
+<span>  <span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="va">sl2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gmm_set.html">gmm_set</a></span><span class="op">(</span><span class="va">sl2</span>, covs <span class="op">=</span> <span class="va">covs</span>, w <span class="op">=</span> <span class="va">w</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">sl</span>, <span class="va">sl2</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
 <span><span class="co">#&gt; [1] 0.9305413</span></span></code></pre></div>
 </div>
 <p>When at least one input is a <strong>bundle</strong>, <code><a href="../reference/gmm_distance.html">gmm_distance()</a></code> returns the <em>matrix of pairwise distances</em> between the constituent streamlines, consistent with <code><a href="../reference/dist.html">dist()</a></code>:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu">fiber</span><span class="fu">::</span><span class="fu"><a href="https://tractoverse.github.io/fiber/reference/bundle.html" class="external-link">bundle</a></span><span class="op">(</span>streamlines <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">sl</span>, <span class="va">sl2</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">b</span>, <span class="va">sl</span><span class="op">)</span>            <span class="co"># bundle vs streamline: (2, 1) matrix</span></span>
-<span><span class="co">#&gt;              [,1]</span></span>
-<span><span class="co">#&gt; [1,] 1.063295e-08</span></span>
-<span><span class="co">#&gt; [2,] 9.305413e-01</span></span>
-<span><span class="fu"><a href="../reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">b</span>, <span class="va">b</span><span class="op">)</span>             <span class="co"># bundle vs bundle: (2, 2) matrix</span></span>
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/py_module_available.html" class="external-link">py_module_available</a></span><span class="op">(</span><span class="st">"ot.gmm"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">b</span> <span class="op">&lt;-</span> <span class="fu">fiber</span><span class="fu">::</span><span class="fu"><a href="https://tractoverse.github.io/fiber/reference/bundle.html" class="external-link">bundle</a></span><span class="op">(</span>streamlines <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">sl</span>, <span class="va">sl2</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">b</span>, <span class="va">sl</span><span class="op">)</span>            <span class="co"># bundle vs streamline: (2, 1) matrix</span></span>
+<span>  <span class="fu"><a href="../reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">b</span>, <span class="va">b</span><span class="op">)</span>             <span class="co"># bundle vs bundle: (2, 2) matrix</span></span>
+<span><span class="op">}</span></span>
 <span><span class="co">#&gt;              [,1]      [,2]</span></span>
 <span><span class="co">#&gt; [1,] 1.063295e-08 0.9305413</span></span>
 <span><span class="co">#&gt; [2,] 9.305413e-01 0.0000000</span></span></code></pre></div>
@@ -161,7 +164,9 @@
 <p><code><a href="../reference/dist.html">dist()</a></code> computes the full pairwise distance matrix within a bundle, or between a bundle and a second bundle or streamline, using <a href="../reference/gmm_distance.html"><code>gmm_distance()</code></a> on every pair:</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/dist.html">dist</a></span><span class="op">(</span><span class="va">b</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/py_module_available.html" class="external-link">py_module_available</a></span><span class="op">(</span><span class="st">"ot.gmm"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/dist.html">dist</a></span><span class="op">(</span><span class="va">b</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
 <span><span class="co">#&gt;           1</span></span>
 <span><span class="co">#&gt; 2 0.9305413</span></span></code></pre></div>
 </div>
@@ -177,8 +182,10 @@
 <p>The <code><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean()</a></code> method of a bundle returns the mean streamline in the GMM-OT sense: every streamline is resampled onto a common grid, the mean point path is the arithmetic mean of the resampled coordinates, and at each point the per-point GMMs are averaged with the GMM-OT barycenter (the fixed-point solver of <code>ot.gmm</code>):</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">b</span><span class="op">)</span></span>
-<span><span class="va">m</span></span>
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/py_module_available.html" class="external-link">py_module_available</a></span><span class="op">(</span><span class="st">"ot.gmm"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">b</span><span class="op">)</span></span>
+<span>  <span class="va">m</span></span>
+<span><span class="op">}</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; ── Object of class `fiber::streamline()` with 10 points. ──</span></span>
 <span><span class="co">#&gt; </span></span>

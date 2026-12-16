@@ -78,23 +78,28 @@ str(gv, max.level = 1)
 The GMM-OT distance between two streamlines compares the two GMMs
 attached to each arc-length position. Both streamlines are first
 resampled onto a common number of points, then the squared pointwise
-GMM-OT distances are integrated with the trapezoidal rule:
+GMM-OT distances are integrated with the trapezoidal rule (requires the
+Python `ot` module; skipped when POT is not installed):
 
 ``` r
 
-gmm_distance(sl, sl)   # distance of a streamline to itself
+if (reticulate::py_module_available("ot.gmm")) {
+  gmm_distance(sl, sl)   # distance of a streamline to itself
+}
 #> [1] 1.063295e-08
 ```
 
 ``` r
 
-sl2 <- fiber::streamline(cbind(
-  X = seq(0, 2, length.out = 10),
-  Y = seq(0, 2, length.out = 10),
-  Z = seq(0, 0.5, length.out = 10)
-))
-sl2 <- gmm_set(sl2, covs = covs, w = w)
-gmm_distance(sl, sl2)
+if (reticulate::py_module_available("ot.gmm")) {
+  sl2 <- fiber::streamline(cbind(
+    X = seq(0, 2, length.out = 10),
+    Y = seq(0, 2, length.out = 10),
+    Z = seq(0, 0.5, length.out = 10)
+  ))
+  sl2 <- gmm_set(sl2, covs = covs, w = w)
+  gmm_distance(sl, sl2)
+}
 #> [1] 0.9305413
 ```
 
@@ -106,12 +111,11 @@ streamlines, consistent with
 
 ``` r
 
-b <- fiber::bundle(streamlines = list(sl, sl2))
-gmm_distance(b, sl)            # bundle vs streamline: (2, 1) matrix
-#>              [,1]
-#> [1,] 1.063295e-08
-#> [2,] 9.305413e-01
-gmm_distance(b, b)             # bundle vs bundle: (2, 2) matrix
+if (reticulate::py_module_available("ot.gmm")) {
+  b <- fiber::bundle(streamlines = list(sl, sl2))
+  gmm_distance(b, sl)            # bundle vs streamline: (2, 1) matrix
+  gmm_distance(b, b)             # bundle vs bundle: (2, 2) matrix
+}
 #>              [,1]      [,2]
 #> [1,] 1.063295e-08 0.9305413
 #> [2,] 9.305413e-01 0.0000000
@@ -127,7 +131,9 @@ on every pair:
 
 ``` r
 
-dist(b)
+if (reticulate::py_module_available("ot.gmm")) {
+  dist(b)
+}
 #>           1
 #> 2 0.9305413
 ```
@@ -155,8 +161,10 @@ averaged with the GMM-OT barycenter (the fixed-point solver of
 
 ``` r
 
-m <- mean(b)
-m
+if (reticulate::py_module_available("ot.gmm")) {
+  m <- mean(b)
+  m
+}
 #> 
 #> ── Object of class `fiber::streamline()` with 10 points. ──
 #> 

@@ -91,7 +91,8 @@ arguments in <code>...</code> are unused and only kept for extensibility.</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">sl</span> <span class="op">&lt;-</span> <span class="fu">fiber</span><span class="fu">::</span><span class="fu"><a href="https://tractoverse.github.io/fiber/reference/streamline.html" class="external-link">streamline</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># reticulate::py_available(initialize = FALSE) &amp;&amp; reticulate::py_module_available("ot.gmm")</span></span></span>
+<span class="r-in"><span><span class="va">sl</span> <span class="op">&lt;-</span> <span class="fu">fiber</span><span class="fu">::</span><span class="fu"><a href="https://tractoverse.github.io/fiber/reference/streamline.html" class="external-link">streamline</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  X <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, length.out <span class="op">=</span> <span class="fl">8</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  Y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">2</span>, length.out <span class="op">=</span> <span class="fl">8</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  Z <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.5</span>, length.out <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span></span>
@@ -112,14 +113,7 @@ arguments in <code>...</code> are unused and only kept for extensibility.</p>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu">fiber</span><span class="fu">::</span><span class="fu"><a href="https://tractoverse.github.io/fiber/reference/bundle.html" class="external-link">bundle</a></span><span class="op">(</span>streamlines <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">sl</span>, <span class="va">sl2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">m</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> ── <span style="font-weight: bold;">Object of class `fiber::streamline()` with 8 points.</span> ──</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">•</span> Point attributes: <span style="color: #0000BB;">"gmm_k"</span>, <span style="color: #0000BB;">"gmm_w_1"</span>, <span style="color: #0000BB;">"gmm_w_2"</span>, <span style="color: #0000BB;">"gmm_11_1"</span>, <span style="color: #0000BB;">"gmm_12_1"</span>,</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #0000BB;">"gmm_13_1"</span>, <span style="color: #0000BB;">"gmm_22_1"</span>, <span style="color: #0000BB;">"gmm_23_1"</span>, <span style="color: #0000BB;">"gmm_33_1"</span>, <span style="color: #0000BB;">"gmm_11_2"</span>, <span style="color: #0000BB;">"gmm_12_2"</span>,</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #0000BB;">"gmm_13_2"</span>, <span style="color: #0000BB;">"gmm_22_2"</span>, <span style="color: #0000BB;">"gmm_23_2"</span>, and <span style="color: #0000BB;">"gmm_33_2"</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">•</span> Streamline attributes: <span style="font-style: italic;">none</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  </span>
+<span class="r-in"><span><span class="op">}</span></span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

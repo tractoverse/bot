@@ -61,6 +61,7 @@ missing, or a numeric matrix when `y` is given.
 ## Examples
 
 ``` r
+if (FALSE) { # reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("ot.gmm")
 sl <- fiber::streamline(cbind(
   X = seq(0, 1, length.out = 8),
   Y = seq(0, 2, length.out = 8),
@@ -82,6 +83,5 @@ sl2 <- gmm_set(
 )
 b <- fiber::bundle(streamlines = list(sl, sl2))
 dist(b)
-#>           1
-#> 2 0.9324036
+}
 ```
