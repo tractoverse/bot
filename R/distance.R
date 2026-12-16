@@ -35,7 +35,7 @@
 #' @returns A single non-negative number when both `x` and `y` are
 #'   streamlines; otherwise a matrix of pairwise distances (see [dist()]).
 #'
-#' @examplesIf reticulate::py_module_available("ot.gmm")
+#' @examplesIf reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("ot.gmm")
 #' sl <- fiber::streamline(cbind(
 #'   X = seq(0, 1, length.out = 8),
 #'   Y = seq(0, 2, length.out = 8),

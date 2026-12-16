@@ -37,7 +37,7 @@
 #'
 #' @importFrom stats as.dist
 #'
-#' @examplesIf reticulate::py_module_available("ot.gmm")
+#' @examplesIf reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("ot.gmm")
 #' sl <- fiber::streamline(cbind(
 #'   X = seq(0, 1, length.out = 8),
 #'   Y = seq(0, 2, length.out = 8),
