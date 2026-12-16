@@ -126,7 +126,7 @@ or between a bundle and a second bundle or streamline, using
 dist(b)
 ```
 
-Pass a [mizu](https://mizubr.github.io/mizu/) pool to distribute the
+Pass a [mizu](https://shikokuchuo.net/mizu/) pool to distribute the
 pairwise computations over parallel R workers (see
 [bot-benchmark](bot-benchmark.qmd) for timings):
 

@@ -31,7 +31,7 @@ Computes the matrix of pairwise GMM optimal transport distances between all
 streamlines of a bundle (or between a pair of streamlines / a streamline and
 a bundle), using \code{\link[=gmm_distance]{gmm_distance()}} on every pair.
 
-With a \href{https://mizubr.github.io/mizu/}{mizu} pool (see below), the pairwise
+With a \href{https://shikokuchuo.net/mizu/}{mizu} pool (see below), the pairwise
 computations are distributed over the pool's R worker processes; without one
 the computation runs sequentially in the calling session.
 

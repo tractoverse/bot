@@ -12,7 +12,7 @@
 #' streamlines of a bundle (or between a pair of streamlines / a streamline and
 #' a bundle), using [gmm_distance()] on every pair.
 #'
-#' With a [mizu](https://mizubr.github.io/mizu/) pool (see below), the pairwise
+#' With a [mizu](https://shikokuchuo.net/mizu/) pool (see below), the pairwise
 #' computations are distributed over the pool's R worker processes; without one
 #' the computation runs sequentially in the calling session.
 #'
