@@ -1,0 +1,155 @@
+---
+title: "bot: GMM optimal transport between fiber bundles"
+vignette: >
+  %\VignetteIndexEntry{bot: GMM optimal transport between fiber bundles}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+format: html
+editor: source
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: '#>'
+    message: false
+    warning: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(bot)
+```
+
+## Introduction
+
+**bot** implements statistical methods for diffusion MRI tractography
+data, centered on optimal transport between fiber bundles. A *fiber
+bundle* is a collection of streamlines — the paths traced by white
+matter fibers — and bot models each streamline as a sequence of
+points carrying a *per-point Gaussian mixture model* (GMM).
+
+The core object is the `fiber::streamline`, whose `@point_data` slot
+stores the GMM parameters. bot provides:
+
+- [`gmm_set()`](../reference/gmm_set.html) to store per-point GMMs on a streamline;
+- [`gmm_view()`](../reference/gmm_view.html) to extract them back;
+- [`gmm_distance()`](../reference/gmm_distance.html) for the GMM-OT
+  distance between two streamlines or bundles;
+- [`dist()`](../reference/dist.html) for pairwise distance matrices
+  within a bundle (optionally in parallel over a mizu pool);
+- the [`mean()`](../reference/mean-fiber-bundle-method.html) method
+  for the GMM-OT barycentric mean streamline of a bundle.
+
+The GMM-OT distance and barycenter computations call the Gaussian
+mixture module (`ot.gmm`) of the Python Optimal Transport (POT)
+library through **reticulate**. The Python module is imported lazily on
+first use; see [bot-api](bot-api.qmd) for setup details.
+
+## Building a GMM-valued streamline
+
+A streamline is a sequence of 3D points. Attaching a GMM to each point
+means specifying, at every point, the number of mixture components and,
+for each component, a weight and a covariance matrix. The component
+*means* are implicit — every GMM is centred at its point location.
+
+```{r}
+# a simple arc of 10 points
+sl <- fiber::streamline(cbind(
+  X = seq(0, 1, length.out = 10),
+  Y = seq(0, 2, length.out = 10),
+  Z = seq(0, 0.5, length.out = 10)
+))
+
+# one 2-component GMM per point: same covariance, balanced weights
+covs <- array(0, c(10, 2, 3, 3))
+w <- matrix(0.5, 10, 2)
+for (i in 1:10) {
+  covs[i, 1, , ] <- diag(3)
+  covs[i, 2, , ] <- 2 * diag(3)
+}
+sl <- gmm_set(sl, covs = covs, w = w)
+```
+
+`gmm_view()` retrieves the GMMs in the form expected by the `ot.gmm`
+module — `$means` (a `(P, 3)` matrix), `$covs` and `$w`:
+
+```{r}
+gv <- gmm_view(sl)
+str(gv, max.level = 1)
+```
+
+## Distances between streamlines and bundles
+
+The GMM-OT distance between two streamlines compares the two GMMs
+attached to each arc-length position. Both streamlines are first
+resampled onto a common number of points, then the squared pointwise
+GMM-OT distances are integrated with the trapezoidal rule:
+
+```{r}
+gmm_distance(sl, sl)   # distance of a streamline to itself
+```
+
+```{r}
+sl2 <- fiber::streamline(cbind(
+  X = seq(0, 2, length.out = 10),
+  Y = seq(0, 2, length.out = 10),
+  Z = seq(0, 0.5, length.out = 10)
+))
+sl2 <- gmm_set(sl2, covs = covs, w = w)
+gmm_distance(sl, sl2)
+```
+
+When at least one input is a **bundle**, `gmm_distance()` returns the
+*matrix of pairwise distances* between the constituent streamlines,
+consistent with `dist()`:
+
+```{r}
+b <- fiber::bundle(streamlines = list(sl, sl2))
+gmm_distance(b, sl)            # bundle vs streamline: (2, 1) matrix
+gmm_distance(b, b)             # bundle vs bundle: (2, 2) matrix
+```
+
+## Pairwise distances with `dist()`
+
+`dist()` computes the full pairwise distance matrix within a bundle,
+or between a bundle and a second bundle or streamline, using
+[`gmm_distance()`](../reference/gmm_distance.html) on every pair:
+
+```{r}
+dist(b)
+```
+
+Pass a [mizu](https://mizubr.github.io/mizu/) pool to distribute the
+pairwise computations over parallel R workers (see
+[bot-benchmark](bot-benchmark.qmd) for timings):
+
+```{r}
+#| eval: false
+pool <- mizu::mizu_pool(2)
+dist(b, pool = pool)
+mizu::mizu_pool_stop(pool)
+```
+
+## The GMM-OT mean streamline
+
+The `mean()` method of a bundle returns the mean streamline in the
+GMM-OT sense: every streamline is resampled onto a common grid, the
+mean point path is the arithmetic mean of the resampled coordinates,
+and at each point the per-point GMMs are averaged with the GMM-OT
+barycenter (the fixed-point solver of `ot.gmm`):
+
+```{r}
+m <- mean(b)
+m
+```
+
+The result is a regular `fiber::streamline` carrying the barycentric
+GMMs in `@point_data`, so it can be used exactly like any other
+streamline — compared, stored, or passed back to `gmm_distance()`.
+
+## What's next
+
+- [bot-api](bot-api.qmd) — the developer-oriented tour of the API and
+  of how the Python bridge works.
+- [bot-benchmark](bot-benchmark.qmd) — a realistic benchmark of
+  pairwise distance computation with and without a mizu pool.
