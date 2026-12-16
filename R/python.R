@@ -89,7 +89,9 @@
 # m_s, m_t are (P, K, 3) arrays; C_s, C_t (P, K, 3, 3); w_s, w_t (P, K).
 # Points with fewer than K components are zero-padded (the bundled module
 # treats zero-weight components as contributing nothing). Returns a length-P
-# numeric vector.
+# numeric vector. Inside Python, the per-point OT solves call POT's
+# low-level emd_c() (with public emd2() as fallback) — see inst/python/
+# gmm_ot.py for the reasoning (GIL-serialized wrapper overhead removed).
 .gmm_ot_loss_batched_py <- function(m_s, C_s, w_s, m_t, C_t, w_t) {
   # validate first: gives the informative bot error when POT is missing,
   # before py_run_file() trips on `from ot.lp import emd2` with a raw

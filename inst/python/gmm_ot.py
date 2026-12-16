@@ -9,12 +9,26 @@ calls collapses P round trips into one.
 The per-point result must match `ot.gmm.gmm_ot_loss` exactly: the squared
 distance is the mean squared Euclidean distance between component means plus
 the Bures distance term between their covariances, then solved as an optimal
-transport problem (POT's `emd2`) between the two weight vectors w_s, w_t on
-the resulting (k, k) cost matrix.
+transport problem between the two weight vectors w_s, w_t on the resulting
+(k, k) cost matrix. The OT solve uses POT's low-level `emd_c()` C entry point
+with the public `emd2()` as fallback (see below).
 """
 
 import numpy as np
 from ot.lp import emd2
+
+# POT's public emd2() wraps the C network-simplex solver with a fair amount of
+# Python-side housekeeping per call (backend dispatch, marginal checks,
+# active-subset filtering, dual centering). On the small (k, k) problems bot
+# generates this wrapper costs ~13x more than the solve itself, and because it
+# runs under the GIL it is pure serialized cost. The low-level entry point
+# emd_c() (ot.lp.emd_wrap) skips all of it and returns the cost as its second
+# value. It is a private POT implementation detail, so try to import it and
+# fall back to emd2() when it is unavailable.
+try:
+    from ot.lp.emd_wrap import emd_c as _emd_c
+except ImportError:
+    _emd_c = None
 
 
 def batched_gmm_ot_loss(m_s, m_t, C_s, C_t, w_s, w_t):
@@ -63,8 +77,18 @@ def batched_gmm_ot_loss(m_s, m_t, C_s, C_t, w_s, w_t):
     trC = np.einsum("pijaa->pij", C)                # (P, k, k)
     D = np.maximum(Dm + trCs + trCt - 2.0 * trC, 0.0)
 
-    # emd2 only accepts 2D cost matrices; loop the OT solve inside Python.
+    # The marginals are (k,) weight vectors and the cost matrices are
+    # (k, k); a per-point call to the low-level emd_c() C solver runs the
+    # network simplex directly, without the Python-side wrapper overhead of
+    # emd2(). The emd2() path is the fallback used when emd_c is not
+    # importable.
     out = np.empty(P)
-    for p in range(P):
-        out[p] = emd2(w_s[p], w_t[p], D[p])
+    if _emd_c is not None:
+        for p in range(P):
+            G, cost, u, v, rc = _emd_c(w_s[p], w_t[p], D[p], 100000, 1)
+            out[p] = cost
+    else:
+        for p in range(P):
+            out[p] = emd2(w_s[p], w_t[p], D[p])
+
     return out

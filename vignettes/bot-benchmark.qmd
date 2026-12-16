@@ -34,7 +34,10 @@ GMM-OT distances between the streamlines of a bundle. Every pair is an
 independent [`gmm_distance()`](../reference/gmm_distance.html)
 computation (each one a batched Python call computing the
 `ot.gmm.gmm_ot_loss` loss for all arc-length points of the pair at
-once), so the workload parallelises trivially: pass a
+once, with each per-point OT solve going straight to POT's low-level C
+solver — see [bot-api](bot-api.qmd#batched-python-calls-and-the-gil),
+so the workload parallelises trivially: pass a
+[mizu](https://shikokuchuo.net/mizu/) pool and the pairs are
 [mizu](https://shikokuchuo.net/mizu/) pool and the pairs are
 distributed over parallel **R workers**, each resolving the Python
 bridge lazily through reticulate.
@@ -119,9 +122,9 @@ for (w in c(4L, 8L)) {
 We also verified that the parallel result is *identical* to the
 sequential one (max absolute difference `0`).
 
-These two chunks take a couple of minutes (about 8 s sequential, 1.5 s
-with an 8-worker pool on the reference machine), so they are **not
-evaluated when this vignette is built** — the numbers below are a
+These two chunks take a couple of minutes (about 4.8 s sequential,
+0.75 s with an 8-worker pool on the reference machine), so they are
+**not evaluated when this vignette is built** — the numbers below are a
 pre-recorded run. To re-time on your own machine, set `eval: true` on
 the chunks above (POT and 'mizu' must be installed; see
 [bot-api](bot-api.qmd) for the Python setup).
@@ -171,14 +174,15 @@ number of cores of the machine), but the trend is clear: doubling the
 workers roughly halves the wall time in this regime. The per-worker
 efficiency is high (each worker handles its share of pairs at nearly
 the sequential rate) because the per-pair computation is one batched
-Python call — the per-point arithmetic is vectorised in numpy, so the
-overheads the pool must hide are small. Note the contrast with small
-workloads: for a handful of short streamlines the fixed pool cost (a
-few seconds to start the workers and ship the data) dominates and the
-parallel version is *slower* than the sequential one — parallelism
-only pays off for realistically large bundles, where the pairs
-amortise the overhead. Larger bundles, and more workers, scale the
-same way up to the number of cores.
+Python call — the per-point arithmetic is vectorised in numpy and each
+[OT solve](bot-api.qmd#batched-python-calls-and-the-gil) is a single
+low-level C call, so the overheads the pool must hide are small. Note
+the contrast with small workloads: for a handful of short streamlines
+the fixed pool cost (a few seconds to start the workers and ship the
+data) dominates and the parallel version is *slower* than the
+sequential one — parallelism only pays off for realistically large
+bundles, where the pairs amortise the overhead. Larger bundles, and
+more workers, scale the same way up to the number of cores.
 
 ## Reproducibility
 

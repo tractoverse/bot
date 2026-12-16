@@ -22,4 +22,8 @@
   imported lazily on first use. Per-point squared GMM-OT losses are
   computed for all points of a streamline pair in one batched call
   (bundled `inst/python/gmm_ot.py`), matching `ot.gmm.gmm_ot_loss`
-  numerically while avoiding one Python round trip per point.
+  numerically while avoiding one Python round trip per point. Inside
+  the call, the per-point OT solves use POT's low-level C solver
+  (`ot.lp.emd_wrap.emd_c`) directly, bypassing the Python-side wrapper
+  of `ot.lp.emd2` whose per-call overhead dominates on the small
+  problems bot generates; the public `emd2` remains the fallback.
