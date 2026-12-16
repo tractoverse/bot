@@ -10,7 +10,14 @@ diffusion MRI tractography data, centered on optimal transport between
 
 ## Installation
 
-You can install the development version of bot from
+Install the latest released version from CRAN with:
+
+``` r
+
+install.packages("bot")
+```
+
+The development version can be installed from
 [GitHub](https://github.com/) with:
 
 ``` r
@@ -47,7 +54,7 @@ using the `ot.gmm` module of the Python Optimal Transport (POT) library:
 - [`dist(x)`](https://tractoverse.github.io/bot/reference/dist.html)
   returns the pairwise distance matrix (as a `dist` object) within a
   bundle, or the rectangular matrix against a second argument. A
-  [mizu](https://mizubr.github.io/mizu/) pool can be passed to
+  [mizu](https://shikokuchuo.net/mizu/) pool can be passed to
   parallelise the pairwise computations.
 
 Statistical summaries:

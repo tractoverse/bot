@@ -8,9 +8,9 @@ bundle. Every pair is an independent
 [`gmm_distance()`](https://tractoverse.github.io/bot/reference/gmm_distance.md)
 computation (each one a Python `ot.gmm.gmm_ot_loss` call per arc-length
 point), so the workload parallelises trivially: pass a
-[mizu](https://mizubr.github.io/mizu/) pool and the pairs are
-distributed over parallel **R workers**, each resolving the Python
-bridge lazily through reticulate.
+[mizu](https://shikokuchuo.net/mizu/) pool and the pairs are distributed
+over parallel **R workers**, each resolving the Python bridge lazily
+through reticulate.
 
 This vignette benchmarks a bundle of `S = 48` streamlines of 80–120
 points carrying `k = 4` GMM components per point, i.e.

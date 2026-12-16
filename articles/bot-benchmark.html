@@ -77,7 +77,7 @@
 
     <section class="level2"><h2 id="what-we-measure">What we measure<a class="anchor" aria-label="anchor" href="#what-we-measure"></a>
 </h2>
-<p><a href="../reference/dist.html"><code>dist()</code></a> computes the matrix of pairwise GMM-OT distances between the streamlines of a bundle. Every pair is an independent <a href="../reference/gmm_distance.html"><code>gmm_distance()</code></a> computation (each one a Python <code>ot.gmm.gmm_ot_loss</code> call per arc-length point), so the workload parallelises trivially: pass a <a href="https://mizubr.github.io/mizu/" class="external-link">mizu</a> pool and the pairs are distributed over parallel <strong>R workers</strong>, each resolving the Python bridge lazily through reticulate.</p>
+<p><a href="../reference/dist.html"><code>dist()</code></a> computes the matrix of pairwise GMM-OT distances between the streamlines of a bundle. Every pair is an independent <a href="../reference/gmm_distance.html"><code>gmm_distance()</code></a> computation (each one a Python <code>ot.gmm.gmm_ot_loss</code> call per arc-length point), so the workload parallelises trivially: pass a <a href="https://shikokuchuo.net/mizu/" class="external-link">mizu</a> pool and the pairs are distributed over parallel <strong>R workers</strong>, each resolving the Python bridge lazily through reticulate.</p>
 <p>This vignette benchmarks a bundle of <code>S = 48</code> streamlines of 80–120 points carrying <code>k = 4</code> GMM components per point, i.e. <code>48 * 47 / 2 = 1128</code> distinct pairs.</p>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb1"><pre class="downlit sourceCode r">

@@ -6,7 +6,7 @@ streamline and a bundle), using
 [`gmm_distance()`](https://tractoverse.github.io/bot/reference/gmm_distance.md)
 on every pair.
 
-With a [mizu](https://mizubr.github.io/mizu/) pool (see below), the
+With a [mizu](https://shikokuchuo.net/mizu/) pool (see below), the
 pairwise computations are distributed over the pool's R worker
 processes; without one the computation runs sequentially in the calling
 session.

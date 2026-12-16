@@ -132,7 +132,7 @@ dist(b)
 #> 2 0.9305413
 ```
 
-Pass a [mizu](https://mizubr.github.io/mizu/) pool to distribute the
+Pass a [mizu](https://shikokuchuo.net/mizu/) pool to distribute the
 pairwise computations over parallel R workers (see
 [bot-benchmark](https://tractoverse.github.io/bot/articles/bot-benchmark.qmd)
 for timings):

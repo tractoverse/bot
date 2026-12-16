@@ -34,7 +34,7 @@ GMM-OT distances between the streamlines of a bundle. Every pair is an
 independent [`gmm_distance()`](../reference/gmm_distance.html)
 computation (each one a Python `ot.gmm.gmm_ot_loss` call per arc-length
 point), so the workload parallelises trivially: pass a
-[mizu](https://mizubr.github.io/mizu/) pool and the pairs are
+[mizu](https://shikokuchuo.net/mizu/) pool and the pairs are
 distributed over parallel **R workers**, each resolving the Python
 bridge lazily through reticulate.
 
