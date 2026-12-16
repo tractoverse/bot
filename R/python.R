@@ -12,11 +12,17 @@
 #     defers when Python is not yet initialized, and would otherwise fail at
 #     load time with a raw ModuleNotFoundError.
 
-# Cache for the ot.gmm module handle, stored in an environment (not a plain
-# namespace variable) so that it stays assignable even from code running in a
-# locked namespace, e.g. on a mizu worker: `x <<- ...` on a namespace binding
-# errors with "cannot change value of locked binding".
+# Cache for the lazily-resolved Python handles, stored in an environment (not
+# a plain namespace variable) so that it stays assignable even from code
+# running in a locked namespace, e.g. on a mizu worker: `x <<- ...` on a
+# namespace binding errors with "cannot change value of locked binding".
 .gmm_cache <- new.env(parent = emptyenv())
+
+# Path of the bundled Python module implementing batched GMM-OT losses
+# (inst/python/gmm_ot.py, at runtime <libpath>/python/gmm_ot.py).
+.python_module_path <- function() {
+  system.file("python", "gmm_ot.py", package = "bot")
+}
 
 # Resolve the ot.gmm module, importing it on first use. Raises an informative
 # error (not a bare ModuleNotFoundError) when the required Python module is
@@ -39,6 +45,25 @@
   .gmm_cache$ot_gmm
 }
 
+# Resolve (and cache) the bundled `batched_gmm_ot_loss` Python function,
+# sourcing inst/python/gmm_ot.py on first use. Returns a Python function
+# handle; import_main() keeps it independent of the source path across runs.
+.batched_gmm_ot_loss_py <- function() {
+  if (is.null(.gmm_cache$batched_loss)) {
+    path <- .python_module_path()
+    if (!nzchar(path) || !file.exists(path)) {
+      stop(
+        "bot's bundled Python module inst/python/gmm_ot.py is missing.\n",
+        "Reinstall the package (the module is installed under <libpath>/python/).",
+        call. = FALSE
+      )
+    }
+    reticulate::py_run_file(path)
+    .gmm_cache$batched_loss <- reticulate::import_main(convert = FALSE)$batched_gmm_ot_loss
+  }
+  .gmm_cache$batched_loss
+}
+
 # Convert an R vector/matrix/array to a writable numpy float64 array (POT's
 # backend requires all inputs to be numpy arrays of a common type; bare R
 # vectors would arrive as Python lists). `np_array` alone may produce read-only
@@ -55,6 +80,23 @@
 # m_s, m_t are (k, 3) matrices; C_s, C_t are (k, 3, 3); w_s, w_t are (k,).
 .gmm_ot_loss_py <- function(m_s, C_s, w_s, m_t, C_t, w_t) {
   as.numeric(.gmm_py()$gmm_ot_loss(
+    .as_py(m_s), .as_py(m_t), .as_py(C_s), .as_py(C_t),
+    .as_py(w_s), .as_py(w_t)
+  ))
+}
+
+# Batch bridge: squared GMM-OT losses for P point pairs in ONE Python call.
+# m_s, m_t are (P, K, 3) arrays; C_s, C_t (P, K, 3, 3); w_s, w_t (P, K).
+# Points with fewer than K components are zero-padded (the bundled module
+# treats zero-weight components as contributing nothing). Returns a length-P
+# numeric vector.
+.gmm_ot_loss_batched_py <- function(m_s, C_s, w_s, m_t, C_t, w_t) {
+  # validate first: gives the informative bot error when POT is missing,
+  # before py_run_file() trips on `from ot.lp import emd2` with a raw
+  # ModuleNotFoundError
+  .gmm_py()
+  fn <- .batched_gmm_ot_loss_py()
+  as.numeric(fn(
     .as_py(m_s), .as_py(m_t), .as_py(C_s), .as_py(C_t),
     .as_py(w_s), .as_py(w_t)
   ))

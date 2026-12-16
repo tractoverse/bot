@@ -36,6 +36,11 @@ The development version can be installed from
 remotes::install_github("tractoverse/bot")
 ```
 
+The GMM-OT computations call the Python Optimal Transport (POT) library
+through ‘reticulate’ (see the
+[bot-api](https://tractoverse.github.io/bot/articles/bot-api.html)
+vignette for how to set this up).
+
 ## Bundle optimal transport
 
 bot works with `fiber::streamline` and `fiber::bundle` objects that
@@ -108,3 +113,12 @@ m <- mean(b)
 **bot** is under active development (v0.1.0). The core API — GMM
 storage, distances and the bundle mean — is implemented and tested;
 clustering and other statistical methods are planned.
+
+## License
+
+**bot** is released under the [MIT license](LICENSE). A license audit of
+the release tarball confirmed that no third-party code is bundled with
+the package: R and Python dependencies (e.g. the Python Optimal
+Transport library and ‘numpy’) are called at runtime through
+‘reticulate’ and never shipped, so they do not constrain the MIT
+license.

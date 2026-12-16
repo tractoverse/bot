@@ -19,4 +19,7 @@
 
 * Computations rely on the Gaussian mixture module of the Python
   Optimal Transport (POT) library, accessed through 'reticulate' and
-  imported lazily on first use.
+  imported lazily on first use. Per-point squared GMM-OT losses are
+  computed for all points of a streamline pair in one batched call
+  (bundled `inst/python/gmm_ot.py`), matching `ot.gmm.gmm_ot_loss`
+  numerically while avoiding one Python round trip per point.
