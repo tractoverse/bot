@@ -163,6 +163,30 @@ for (i in seq_len(n)) {
 expect_true(is.numeric(.bat_res) && length(.bat_res) == n)
 expect_equal(.bat_res, .bat_ref, tolerance = 1e-10)
 
+# The missing-module error branch of .batched_gmm_ot_loss_py(). Traced
+# in-process (a subprocess is invisible to covr): with the cache cleared and
+# .python_module_path() mocked to a nonexistent path, the resolver must raise
+# the reinstal hint. bot's namespace bindings are locked, so unlock/assign/
+# restore around the call.
+.mock_bot_path <- function(path, code) {
+  ns <- asNamespace("bot")
+  real <- get(".python_module_path", ns)
+  unlockBinding(".python_module_path", ns)
+  on.exit({
+    assign(".python_module_path", real, envir = ns)
+    lockBinding(".python_module_path", ns)
+  }, add = TRUE)
+  assign(".python_module_path", function() path, envir = ns)
+  force(code)
+}
+.batched_handle <- get("batched_loss", envir = bot:::.gmm_cache)
+assign("batched_loss", NULL, envir = bot:::.gmm_cache)
+.mock_bot_path(file.path(tempdir(), "no-such-dir", "gmm_ot.py"), {
+  err <- tryCatch(bot:::.batched_gmm_ot_loss_py(), error = identity)
+  expect_true(grepl("gmm_ot.py is missing", conditionMessage(err), fixed = TRUE))
+})
+assign("batched_loss", .batched_handle, envir = bot:::.gmm_cache)
+
 # ---- R/python.R: .py_gmm_barycenter() explicit w_bar and 3-list return ------
 
 # two 1-component GMMs at the same (zero) location, covariances I and 2I
