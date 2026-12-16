@@ -48,16 +48,20 @@ expect_true(d_scaled > d12)
 
 # ---- gmm_distance on bundles -----------------------------------------------
 
-# bundles are collapsed end-to-end before comparison
+# bundles give a pairwise distance matrix (same semantics as dist()), not a
+# scalar
 b1 <- fiber::bundle(streamlines = list(s1 = s1, s2 = s2))
 b2 <- fiber::bundle(streamlines = list(s2 = s2))
 d_b <- gmm_distance(b1, b2)
-d_b2 <- gmm_distance(b2, b1)
-expect_true(is.finite(d_b))
-expect_equal(d_b, d_b2, tolerance = 1e-6)
-# equals the distance between the collapsed union streamlines and s2
-expect_equal(d_b, gmm_distance(bot:::.bundle_to_streamline(b1), s2),
-             tolerance = 1e-6)
+expect_true(is.matrix(d_b))
+expect_equal(dim(d_b), c(2L, 1L))
+# equals the pairwise dist() result
+expect_equal(d_b, dist(b1, b2), tolerance = 1e-12)
+# bundle vs streamline gives a 1-column matrix
+d_bs <- gmm_distance(b1, s2)
+expect_true(is.matrix(d_bs))
+expect_equal(dim(d_bs), c(2L, 1L))
+expect_equal(d_bs, dist(b1, s2), tolerance = 1e-12)
 
 # ---- dist -------------------------------------------------------------------
 
@@ -87,6 +91,16 @@ d_1 <- dist(b_1)
 expect_true(inherits(d_1, "dist"))
 expect_equal(length(d_1), 0)
 
+# attaching bot must not break stats::dist() for ordinary objects: the
+# class_any fallback delegates to base dist()
+dm <- matrix(c(0, 1, 1, 0, 2, 2, 0, 3, 3), nrow = 3)
+d_base <- dist(dm)
+expect_true(inherits(d_base, "dist"))
+expect_equal(as.matrix(d_base), as.matrix(stats::dist(dm)))
+# ... including methods with extra arguments
+expect_equal(as.matrix(dist(dm, method = "manhattan")),
+             as.matrix(stats::dist(dm, method = "manhattan")))
+
 # gmm_distance with an explicit n_points resamples both inputs onto it
 d_np <- gmm_distance(s1, s2, n_points = 20L)
 expect_true(is.finite(d_np))
@@ -94,6 +108,7 @@ expect_equal(d_np, gmm_distance(s2, s1, n_points = 20L), tolerance = 1e-6)
 # n_points = current count leaves the streamline untouched (identity result)
 expect_equal(gmm_distance(s1, s1, n_points = s1@n_points), 0, tolerance = 1e-8)
 
-# gmm_distance on an empty bundle errors
-expect_error(gmm_distance(fiber::bundle(streamlines = list()), s1),
-             pattern = "Empty bundle")
+# gmm_distance on an empty bundle gives an empty pairwise matrix
+d_empty <- gmm_distance(fiber::bundle(streamlines = list()), s1)
+expect_true(is.matrix(d_empty))
+expect_equal(dim(d_empty), c(0L, 1L))

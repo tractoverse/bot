@@ -16,18 +16,23 @@ this many points regardless of their original counts.}
 \item{...}{Unused, for extensibility.}
 }
 \value{
-A single non-negative number, the GMM-OT distance between \code{x} and
-\code{y}.
+A single non-negative number when both \code{x} and \code{y} are
+streamlines; otherwise a matrix of pairwise distances (see \code{\link[=dist]{dist()}}).
 }
 \description{
 Computes the GMM optimal transport distance between two fibre bundles, seen
 as sets of streamlines carrying a per-point Gaussian mixture model
 (stored in \verb{@point_data}, see \code{\link[=gmm_set]{gmm_set()}}).
 
-The two inputs are first resampled (via \code{\link[fiber:reparametrize]{fiber::reparametrize()}}) onto a
-common number of points \code{P = max(n_points(x), n_points(y))}, then the
-squared GMM-OT distance (from \code{ot.gmm.gmm_ot_loss}) between the two GMMs
-attached to each arc-length position is integrated with the trapezoidal
-rule along the symmetric arc-length grid, and the square root of the
-integral is returned.
+Two streamlines are compared by resampling (via \code{\link[fiber:reparametrize]{fiber::reparametrize()}})
+onto a common number of points \code{P = max(n_points(x), n_points(y))}, then
+integrating the squared GMM-OT distance (from \code{ot.gmm.gmm_ot_loss}) between
+the two GMMs attached to each arc-length position with the trapezoidal rule
+along the symmetric arc-length grid; the square root of the integral is
+the distance.
+
+When at least one of \code{x}, \code{y} is a bundle, the result is the pairwise
+matrix of distances between the constituent streamlines (see \code{\link[=dist]{dist()}}),
+not a scalar: this makes \code{gmm_distance()} on bundles consistent with the
+pairwise semantics of \code{\link[=dist]{dist()}}.
 }

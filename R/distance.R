@@ -14,12 +14,17 @@
 #' as sets of streamlines carrying a per-point Gaussian mixture model
 #' (stored in `@point_data`, see [gmm_set()]).
 #'
-#' The two inputs are first resampled (via [fiber::reparametrize()]) onto a
-#' common number of points `P = max(n_points(x), n_points(y))`, then the
-#' squared GMM-OT distance (from `ot.gmm.gmm_ot_loss`) between the two GMMs
-#' attached to each arc-length position is integrated with the trapezoidal
-#' rule along the symmetric arc-length grid, and the square root of the
-#' integral is returned.
+#' Two streamlines are compared by resampling (via [fiber::reparametrize()])
+#' onto a common number of points `P = max(n_points(x), n_points(y))`, then
+#' integrating the squared GMM-OT distance (from `ot.gmm.gmm_ot_loss`) between
+#' the two GMMs attached to each arc-length position with the trapezoidal rule
+#' along the symmetric arc-length grid; the square root of the integral is
+#' the distance.
+#'
+#' When at least one of `x`, `y` is a bundle, the result is the pairwise
+#' matrix of distances between the constituent streamlines (see [dist()]),
+#' not a scalar: this makes `gmm_distance()` on bundles consistent with the
+#' pairwise semantics of [dist()].
 #'
 #' @param x,y A `fiber::streamline` or `fiber::bundle` with per-point GMMs
 #'   stored in `@point_data`.
@@ -27,16 +32,13 @@
 #'   this many points regardless of their original counts.
 #' @param ... Unused, for extensibility.
 #'
-#' @returns A single non-negative number, the GMM-OT distance between `x` and
-#'   `y`.
+#' @returns A single non-negative number when both `x` and `y` are
+#'   streamlines; otherwise a matrix of pairwise distances (see [dist()]).
 #'
 #' @export
 gmm_distance <- function(x, y, n_points = NULL, ...) {
-  if (fiber::is_bundle(x)) {
-    x <- .bundle_to_streamline(x)
-  }
-  if (fiber::is_bundle(y)) {
-    y <- .bundle_to_streamline(y)
+  if (fiber::is_bundle(x) || fiber::is_bundle(y)) {
+    return(dist(x, y, ...))
   }
   nx <- x@n_points
   ny <- y@n_points
@@ -50,41 +52,6 @@ gmm_distance <- function(x, y, n_points = NULL, ...) {
 .reparam <- function(s, P) {
   s <- fiber::reparametrize(s, n_points = P)
   .fix_gmm_k_after_reparam(s)
-}
-
-# collapse a bundle to a single streamline by binding all streamlines end to
-# end. Used when a user passes a bundle to gmm_distance() so that the
-# distance is between the union of the bundles' constituent streamlines.
-.bundle_to_streamline <- function(b) {
-  if (length(b@streamlines) == 0L) stop("Empty bundle.")
-  points <- do.call(rbind, lapply(b@streamlines, function(s) s@points))
-  K <- max(vapply(b@streamlines, .gmm_width, integer(1L)))
-  n <- nrow(points)
-  w <- matrix(0, n, K)
-  C <- array(0, c(n, K, 6L))
-  off <- 0L
-  for (s in b@streamlines) {
-    p <- s@n_points
-    pd <- s@point_data
-    for (j in seq_len(.gmm_width(s))) w[off + seq_len(p), j] <- pd[[.gmm_w_name(j)]]
-    for (j in seq_len(.gmm_width(s))) {
-      for (q in seq_along(.gmm_cov_lls)) {
-        ll <- .gmm_cov_lls[q]
-        C[off + seq_len(p), j, q] <- pd[[.gmm_cov_name(ll, j)]]
-      }
-    }
-    off <- off + p
-  }
-  out <- fiber::streamline(points)
-  k <- unlist(lapply(b@streamlines, function(s) as.integer(s@point_data$gmm_k)))
-  out@point_data$gmm_k <- as.numeric(k)
-  for (j in seq_len(K)) out@point_data[[.gmm_w_name(j)]] <- w[, j]
-  for (j in seq_len(K)) {
-    for (q in seq_along(.gmm_cov_lls)) {
-      out@point_data[[.gmm_cov_name(.gmm_cov_lls[q], j)]] <- C[, j, q]
-    }
-  }
-  out
 }
 
 # Squared distance between two same-length GMM-valued streamlines.

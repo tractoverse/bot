@@ -13,18 +13,23 @@
 #' a bundle), using [gmm_distance()] on every pair.
 #'
 #' With a [mizu](https://mizubr.github.io/mizu/) pool (see below), the pairwise
-#' computations are distributed over the pool's workers; without one the
-#' computation runs sequentially in the calling session.
+#' computations are distributed over the pool's R worker processes; without one
+#' the computation runs sequentially in the calling session.
+#'
+#' For any input that is not a bot object (e.g. a numeric matrix or data
+#' frame), the call is delegated to [stats::dist()], so attaching `bot` does
+#' not mask the base function.
 #'
 #' @param x A `fiber::bundle` (or a single `fiber::streamline`).
 #' @param y Optional. If given, the distances between `x` and `y` are computed
 #'   (rectangular), otherwise within `x` (square symmetric). Both must carry
 #'   per-point GMMs.
-#' @param pool Optional. A mizu pool handle (see `mizu::mizu_pool()`) whose
+#' @param pool Optional. A mizu pool handle (see `mizu::mizu_pool()`) whose R
 #'   workers compute the pairwise distances in parallel. `NULL` (the default)
-#'   runs sequentially. The workers must have `bot` installed, and the mizu
-#'   package must be installed. Ignored (falling back to sequential) when mizu
-#'   is not available.
+#'   runs sequentially. The workers must have `bot` installed (they re-resolve
+#'   the Python bridge lazily; see [gmm_distance()]), and the mizu package must
+#'   be installed. Ignored (falling back to sequential) when mizu is not
+#'   available.
 #' @param ... Unused, for extensibility.
 #'
 #' @returns An object of class `dist` (like [stats::dist()]) when `y` is
@@ -35,6 +40,14 @@
 dist <- S7::new_generic("dist", "x", function(x, y = NULL, pool = NULL, ...) {
   S7::S7_dispatch()
 })
+
+# Everything that is not a bot S7 object falls through to base [stats::dist()],
+# so attaching bot never breaks `dist()` for ordinary matrices / data frames
+# (stats::dist is a plain function, not an S3 generic, so S7 cannot register
+# methods on it directly; the class_any fallback keeps base dispatch intact).
+S7::method(dist, S7::class_any) <- function(x, y = NULL, pool = NULL, ...) {
+  stats::dist(x, ...)
+}
 
 S7::method(dist, fiber::bundle) <- function(x, y = NULL, pool = NULL, ...) {
   if (!is.null(y)) {

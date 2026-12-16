@@ -5,6 +5,10 @@ if (!requireNamespace("mizu", quietly = TRUE)) {
 }
 
 # ---- parallel pairwise dist() with a mizu pool ------------------------------
+#
+# The pool runs plain R workers (launched by mizu_launcher(), not
+# mizu_py_launcher()): bot's parallel backend is single-machine R parallelism
+# over the lazy reticulate bridge, not mizu's Python interop.
 
 # helper: a GMM streamline (mirrors the other test files)
 sl_gmm <- function(P = 5L, k = 2L, scale = 1) {

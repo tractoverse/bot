@@ -13,11 +13,12 @@ dist(x, y = NULL, pool = NULL, ...)
 (rectangular), otherwise within \code{x} (square symmetric). Both must carry
 per-point GMMs.}
 
-\item{pool}{Optional. A mizu pool handle (see \code{mizu::mizu_pool()}) whose
+\item{pool}{Optional. A mizu pool handle (see \code{mizu::mizu_pool()}) whose R
 workers compute the pairwise distances in parallel. \code{NULL} (the default)
-runs sequentially. The workers must have \code{bot} installed, and the mizu
-package must be installed. Ignored (falling back to sequential) when mizu
-is not available.}
+runs sequentially. The workers must have \code{bot} installed (they re-resolve
+the Python bridge lazily; see \code{\link[=gmm_distance]{gmm_distance()}}), and the mizu package must
+be installed. Ignored (falling back to sequential) when mizu is not
+available.}
 
 \item{...}{Unused, for extensibility.}
 }
@@ -31,6 +32,10 @@ streamlines of a bundle (or between a pair of streamlines / a streamline and
 a bundle), using \code{\link[=gmm_distance]{gmm_distance()}} on every pair.
 
 With a \href{https://mizubr.github.io/mizu/}{mizu} pool (see below), the pairwise
-computations are distributed over the pool's workers; without one the
-computation runs sequentially in the calling session.
+computations are distributed over the pool's R worker processes; without one
+the computation runs sequentially in the calling session.
+
+For any input that is not a bot object (e.g. a numeric matrix or data
+frame), the call is delegated to \code{\link[stats:dist]{stats::dist()}}, so attaching \code{bot} does
+not mask the base function.
 }
