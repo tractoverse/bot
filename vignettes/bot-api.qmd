@@ -17,6 +17,13 @@ knitr:
 ```{r}
 #| label: setup
 #| include: false
+# On Windows the quarto subprocess does not always inherit the
+# temporary library path that R CMD check builds vignettes with, so
+# re-point .libPaths() at R_LIBS when bot is not yet visible.
+if (!requireNamespace("bot", quietly = TRUE)) {
+  libs <- Sys.getenv("R_LIBS", "")
+  if (nzchar(libs)) .libPaths(c(strsplit(libs, .Platform$path.sep)[[1]], .libPaths()))
+}
 library(bot)
 ```
 
