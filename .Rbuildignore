@@ -9,3 +9,4 @@
 ^cran-comments\.md$
 ^vignettes/\.quarto$
 ^vignettes/*_files$
+^data-raw$

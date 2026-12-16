@@ -1,0 +1,90 @@
+## code to prepare the pre-recorded benchmark results used by
+## vignettes/bot-benchmark.qmd.
+
+## The timings take several minutes (about 3.5 minutes on the reference
+## machine), so they are recorded once and shipped with the package in
+## inst/extdata/bench-results.rds. Re-run this script to re-time on
+## your own machine:
+##
+##   RETICULATE_PYTHON=/path/to/python/with/ot Rscript data-raw/bench-results.R
+##
+## Requires: bot (installed), mizu, reticulate, and a Python
+## interpreter with the `ot.gmm` module.
+
+library(bot)
+
+# helper to build a GMM-valued streamline (same as in bot-benchmark.qmd)
+sl_gmm <- function(P, k, scale = 1) {
+  pts <- cbind(
+    X = seq(0, 1, length.out = P) * scale,
+    Y = seq(0, 2, length.out = P),
+    Z = seq(0, 0.5, length.out = P)
+  )
+  sl <- fiber::streamline(pts)
+  covs <- array(0, c(P, k, 3, 3))
+  w <- matrix(0, P, k)
+  for (i in seq_len(P)) {
+    for (j in seq_len(k)) {
+      covs[i, j, , ] <- diag(3) * (1 + j)
+      w[i, j] <- j / sum(seq_len(k))
+    }
+  }
+  gmm_set(sl, covs = covs, w = w)
+}
+
+# --- data ------------------------------------------------------------
+set.seed(1)
+S <- 48L
+s <- lapply(1:S, function(i) sl_gmm(P = 80L + i %% 41, k = 4L, scale = i))
+b <- fiber::bundle(streamlines = s)
+
+# warm-up (also loads the Python bridge / POT)
+invisible(gmm_distance(s[[1]], s[[2]]))
+
+stopifnot(requireNamespace("mizu", quietly = TRUE))
+
+# sequential: minimum of 3 runs
+t_seq <- min(replicate(3, system.time(dist(b))[["elapsed"]]))
+
+# parallel: pools of 2, 4 and 8 workers
+n_pool <- c(2L, 4L, 8L)
+t_par <- numeric(length(n_pool))
+names(t_par) <- n_pool
+worst <- NULL
+for (i in seq_along(n_pool)) {
+  pool <- mizu::mizu_pool(n_pool[i])
+  on.exit(mizu::mizu_pool_stop(pool), add = TRUE)
+  # first run ships the data and warms the workers; min of the next two
+  invisible(dist(b, pool = pool))
+  t_par[i] <- min(replicate(2, system.time(dist(b, pool = pool))[["elapsed"]]))
+  if (i == 1L) worst <- max(abs(dist(b) - dist(b, pool = pool)))
+  mizu::mizu_pool_stop(pool)
+  on.exit(NULL)
+}
+
+# --- record ----------------------------------------------------------
+bench_results <- list(
+  date        = as.character(Sys.Date()),
+  machine     = paste0(Sys.info()["sysname"], " ", Sys.info()["release"],
+                       " (", Sys.info()["machine"], "), R ",
+                       paste(R.version$major, R.version$minor, sep = ".")),
+  python      = paste0("Python ", reticulate::py_config()$version,
+                       " (POT via reticulate)"),
+  scenario    = paste0(S, " synthetic streamlines, 80-120 points each, ",
+                       "4 GMM components per point"),
+  S           = S,
+  n_pairs     = S * (S - 1L) / 2L,
+  seq_seconds = t_seq,
+  par_seconds = t_par,
+  speedup     = t_seq / t_par,
+  max_abs_diff = worst,
+  workers     = n_pool,
+  method      = "minimum of repeated timings (3 sequential, 2 per pool size)"
+)
+
+## These results are internal (used by the benchmark vignette), not a
+## user-facing dataset, so they ship in inst/extdata per the Writing R
+## Extensions convention (section 1.1.6) rather than in data/.
+dir.create("inst/extdata", showWarnings = FALSE, recursive = TRUE)
+saveRDS(bench_results, "inst/extdata/bench-results.rds",
+        compress = "xz")
