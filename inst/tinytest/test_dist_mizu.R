@@ -3,6 +3,11 @@ library(bot)
 if (!requireNamespace("mizu", quietly = TRUE)) {
   exit_file("mizu not installed")
 }
+# The pool distributes GMM-OT distance computations, which need the Python
+# ot.gmm module; skip when POT is not available (see test_distance.R).
+if (!reticulate::py_module_available("ot.gmm")) {
+  exit_file("Python ot.gmm module not available")
+}
 
 # ---- parallel pairwise dist() with a mizu pool ------------------------------
 #

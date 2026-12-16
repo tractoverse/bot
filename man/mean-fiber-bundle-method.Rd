@@ -26,7 +26,7 @@ mean is computed; by default the maximally-resampled grid is used. Further
 arguments in \code{...} are unused and only kept for extensibility.
 }
 \examples{
-\dontshow{if (reticulate::py_module_available("ot.gmm")) withAutoprint(\{ # examplesIf}
+\dontshow{if (reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("ot.gmm")) withAutoprint(\{ # examplesIf}
 sl <- fiber::streamline(cbind(
   X = seq(0, 1, length.out = 8),
   Y = seq(0, 2, length.out = 8),
