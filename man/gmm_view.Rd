@@ -26,3 +26,19 @@ With \code{drop_zeros = TRUE}, the zero-padded components beyond each point's
 \code{gmm_k} are removed and \verb{$covs} / \verb{$w} become lists (one entry per point,
 with \code{k[i]} components each), the form expected by \code{\link[=gmm_distance]{gmm_distance()}}.
 }
+\examples{
+# a streamline with one 2-component GMM per point (distinct covariances)
+sl <- fiber::streamline(cbind(
+  X = seq(0, 1, length.out = 8),
+  Y = seq(0, 2, length.out = 8),
+  Z = seq(0, 0.5, length.out = 8)
+))
+covs <- array(0, c(8, 2, 3, 3))
+for (i in 1:8) {
+  covs[i, 1, , ] <- diag(3)
+  covs[i, 2, , ] <- 2 * diag(3)
+}
+sl <- gmm_set(sl, covs = covs, w = c(0.5, 0.5))
+gmm_view(sl)
+
+}

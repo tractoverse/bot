@@ -6,3 +6,7 @@
 ^_pkgdown\.yml$
 ^docs$
 ^pkgdown$
+^cran-comments\.md$
+^vignettes/\.quarto$
+^vignettes/*_files$
+^data-raw$

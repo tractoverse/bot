@@ -92,6 +92,21 @@
 #'
 #' @returns A named list with elements `means` (matrix), `covs` and `w`.
 #'
+#' @examples
+#' # a streamline with one 2-component GMM per point (distinct covariances)
+#' sl <- fiber::streamline(cbind(
+#'   X = seq(0, 1, length.out = 8),
+#'   Y = seq(0, 2, length.out = 8),
+#'   Z = seq(0, 0.5, length.out = 8)
+#' ))
+#' covs <- array(0, c(8, 2, 3, 3))
+#' for (i in 1:8) {
+#'   covs[i, 1, , ] <- diag(3)
+#'   covs[i, 2, , ] <- 2 * diag(3)
+#' }
+#' sl <- gmm_set(sl, covs = covs, w = c(0.5, 0.5))
+#' gmm_view(sl)
+#'
 #' @export
 gmm_view <- function(x, drop_zeros = TRUE) {
   stopifnot(.is_gmm_streamline(x))
@@ -136,6 +151,20 @@ gmm_view <- function(x, drop_zeros = TRUE) {
 #' @returns A copy of `x` with the GMM parameters stored in `@point_data`.
 #'   Since S7 objects are copy-on-modify, the result must be assigned, e.g.
 #'   `x <- gmm_set(x, covs, w)`.
+#'
+#' @examples
+#' sl <- fiber::streamline(cbind(
+#'   X = seq(0, 1, length.out = 8),
+#'   Y = seq(0, 2, length.out = 8),
+#'   Z = seq(0, 0.5, length.out = 8)
+#' ))
+#' covs <- array(0, c(8, 2, 3, 3))
+#' for (i in 1:8) {
+#'   covs[i, 1, , ] <- diag(3)
+#'   covs[i, 2, , ] <- 2 * diag(3)
+#' }
+#' sl <- gmm_set(sl, covs = covs, w = c(0.5, 0.5))
+#' gmm_view(sl)
 #'
 #' @export
 gmm_set <- function(x, covs, w) {

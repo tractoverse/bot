@@ -33,13 +33,24 @@ diffusion MRI tractography data, centered on optimal transport between
 
 ## Installation
 
-You can install the development version of bot from
+Install the latest released version from CRAN with:
+
+``` r
+install.packages("bot")
+```
+
+The development version can be installed from
 [GitHub](https://github.com/) with:
 
 ``` r
 # install.packages("remotes")
 remotes::install_github("tractoverse/bot")
 ```
+
+The GMM-OT computations call the Python Optimal Transport (POT)
+library through 'reticulate' (see the
+[bot-api](https://tractoverse.github.io/bot/articles/bot-api.html)
+vignette for how to set this up).
 
 ## Bundle optimal transport
 
@@ -106,7 +117,6 @@ dist(b)
 
 # mean streamline of a bundle
 m <- mean(b)
-```
 
 ## Status
 

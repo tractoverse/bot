@@ -1,0 +1,22 @@
+# bot 0.1.0
+
+* Initial CRAN submission.
+
+* `gmm_distance()` computes the Gaussian mixture optimal transport
+  (GMM-OT) distance between two streamlines or two bundles. Bundle
+  inputs return the matrix of pairwise distances between their
+  constituent streamlines, consistent with `dist()`.
+
+* `dist()` computes pairwise GMM-OT distances within a bundle (or
+  against a second bundle or streamline) and supports parallel
+  computation over a 'mizu' pool.
+
+* `mean()` computes the GMM-OT barycentric mean streamline of a
+  bundle, using the fixed-point solver of `ot.gmm`.
+
+* `gmm_set()` and `gmm_view()` store and extract per-point Gaussian
+  mixture models on `fiber::streamline` objects.
+
+* Computations rely on the Gaussian mixture module of the Python
+  Optimal Transport (POT) library, accessed through 'reticulate' and
+  imported lazily on first use.

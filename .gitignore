@@ -8,3 +8,5 @@
 docs
 *.tar.gz
 *.Rcheck
+inst/doc
+**/.quarto/
