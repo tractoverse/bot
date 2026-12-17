@@ -22,7 +22,7 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L) {
                      w_bar = w_bar, iterations = iterations)
 }
 
-.mean_streamline <- function(bundle, n_points = NULL) {
+.mean_streamline <- function(bundle, n_points = NULL, pool = NULL) {
   S <- length(bundle@streamlines)
   if (S == 0L) stop("Cannot compute the mean of an empty bundle.")
   # common point count
@@ -42,23 +42,42 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L) {
   }, numeric(1)))
   # per-point barycenter, initialised from the reference GMM
   gv <- lapply(sls, gmm_view)
-  covs <- list()
-  w <- list()
-  for (i in seq_len(P)) {
-    gm <- lapply(gv, .point_gmm, i = i)
-    # order so the reference GMM comes first; gmm_barycenter initialises the
-    # fixed-point solver from the first input
-    gm <- c(gm[ref_idx], gm[-ref_idx])
-    bary <- gmm_barycenter(gm)
+  barys <- .mean_barycenters(gv, ref_idx, P, pool)
+  covs <- lapply(barys, function(bary) bary$covs)
+  w <- lapply(barys, function(bary) {
     n_comp <- nrow(bary$means)
-    covs[[i]] <- bary$covs
-    w[[i]] <- rep(1 / n_comp, n_comp)
-  }
+    rep(1 / n_comp, n_comp)
+  })
   # assemble into a single streamline: the barycentric covariance at each point
   # has as many components as the reference GMM at that point
   out <- fiber::streamline(pts)
   out <- gmm_set(out, covs = covs, w = w)
   out
+}
+
+# Pointwise GMM-OT barycenters of the bundle at every position i in 1..P.
+# Each position's barycenter is an independent fixed-point solve, so with a
+# mizu pool the P positions are distributed over the pool's R worker
+# processes (like .map_pair_distances() for dist()); without one (or when
+# mizu is unavailable) they run sequentially in this session. The returned
+# list is indexed by position.
+.mean_barycenters <- function(gv, ref_idx, P, pool) {
+  f <- function(i, gv, ref_idx) {
+    gm <- lapply(gv, .point_gmm, i = i)
+    # order so the reference GMM comes first; gmm_barycenter initialises the
+    # fixed-point solver from the first input
+    gm <- c(gm[ref_idx], gm[-ref_idx])
+    gmm_barycenter(gm)
+  }
+  if (is.null(pool) ||
+      !requireNamespace("mizu", quietly = TRUE) ||
+      !inherits(pool, "mizu_pool")) {
+    return(lapply(seq_len(P), function(i) f(i, gv, ref_idx)))
+  }
+  handle <- mizu::mizu_map(pool, seq_len(P), f,
+                           gv = gv, ref_idx = ref_idx,
+                           .n_chunks = P)
+  mizu::mizu_collect(handle)
 }
 
 #' [mean()] method for `bundle` objects
@@ -77,8 +96,19 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L) {
 #'
 #' `x` must be a `fiber::bundle` of GMM-valued streamlines. The optional
 #' `n_points` forces every streamline onto exactly this many points before the
-#' mean is computed; by default the maximally-resampled grid is used. Further
-#' arguments in `...` are unused and only kept for extensibility.
+#' mean is computed; by default the maximally-resampled grid is used.
+#'
+#' With a [mizu](https://shikokuchuo.net/mizu/) pool (see below), the pointwise
+#' barycenters are distributed over the pool's R worker processes; without one
+#' (the default) they run sequentially in the calling session. Workers must
+#' have `bot` installed; they re-resolve the Python bridge lazily (see
+#' [gmm_distance()]). Further arguments in `...` are unused and only kept for
+#' extensibility.
+#'
+#' @param pool Optional. A mizu pool handle (see `mizu::mizu_pool()`) whose R
+#'   workers compute the per-point barycenters in parallel. `NULL` (the
+#'   default) runs sequentially. Ignored (falling back to sequential) when
+#'   mizu is not available.
 #'
 #' @returns A `fiber::streamline` carrying the mean per-point GMMs in
 #'   `@point_data`.
@@ -111,7 +141,7 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L) {
 #' m <- mean(fiber::bundle(streamlines = list(sl, sl2)))
 #' m
 #' @export
-S7::method(mean, fiber::bundle) <- function(x, n_points = NULL, ...) {
-  .mean_streamline(x, n_points = n_points)
+S7::method(mean, fiber::bundle) <- function(x, n_points = NULL, pool = NULL, ...) {
+  .mean_streamline(x, n_points = n_points, pool = pool)
 }
 

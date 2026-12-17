@@ -102,3 +102,23 @@ expect_equal(gmm_view(m_np, drop_zeros = FALSE)$covs[1, 1, , ],
 
 empty <- fiber::bundle(streamlines = list())
 expect_error(mean(empty))
+
+# ---- parallel mean over a mizu pool -----------------------------------------
+
+# The pointwise barycenters are independent, so with a pool they distribute
+# over the workers and must reproduce the sequential mean exactly (verified
+# bit-for-bit in the benchmark).
+if (requireNamespace("mizu", quietly = TRUE)) {
+  test_mean_pool <- function() {
+    b_pool <- fiber::bundle(streamlines = list(x = sl, y = s2))
+    pool <- mizu::mizu_pool(2L)
+    on.exit(mizu::mizu_pool_stop(pool), add = TRUE)
+    m_seq <- mean(b_pool)
+    m_par <- mean(b_pool, pool = pool)
+    expect_equal(m_par@points, m_seq@points, tolerance = 0)
+    expect_equal(gmm_view(m_par)$w, gmm_view(m_seq)$w, tolerance = 0)
+    expect_equal(gmm_view(m_par, drop_zeros = FALSE)$covs,
+                 gmm_view(m_seq, drop_zeros = FALSE)$covs, tolerance = 0)
+  }
+  test_mean_pool()
+}

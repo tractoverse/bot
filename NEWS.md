@@ -15,7 +15,10 @@
   shrinks as the bundle grows.
 
 * `mean()` computes the GMM-OT barycentric mean streamline of a
-  bundle, using the fixed-point solver of `ot.gmm`.
+  bundle, using the fixed-point solver of `ot.gmm`. The pointwise
+  barycenter solves are independent, so `mean()` also accepts a 'mizu'
+  pool and distributes them over it, scaling nearly linearly with the
+  number of workers.
 
 * `gmm_set()` and `gmm_view()` store and extract per-point Gaussian
   mixture models on `fiber::streamline` objects.

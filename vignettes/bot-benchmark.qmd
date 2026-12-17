@@ -121,8 +121,8 @@ for (w in c(4L, 8L)) {
 We also verified that the parallel result is *identical* to the
 sequential one (max absolute difference `0`).
 
-These two chunks take a couple of minutes (about 4.8 s sequential,
-0.75 s with an 8-worker pool on the reference machine), so they are
+These two chunks take a couple of minutes (about 4.5 s sequential,
+0.76 s with an 8-worker pool on the reference machine), so they are
 **not evaluated when this vignette is built** — the numbers below are a
 pre-recorded run. To re-time on your own machine, set `eval: true` on
 the chunks above (POT and 'mizu' must be installed; see
@@ -182,15 +182,70 @@ pays off for realistically large bundles, where the pairs amortise the
 overhead. Larger bundles, and more workers, scale the same way up to
 the number of cores.
 
+## Mean streamline
+
+The [mean()](bot-api.qmd#mean) of a bundle is computed pointwise: at each
+of the `P` arc-length positions the per-point GMMs of all S streamlines are
+averaged with the GMM-OT barycenter (a fixed-point solve). The P solves are
+independent, so `mean(b, pool = pool)` distributes them over the pool just
+like the pairwise distances:
+
+```{r}
+#| label: mean-timing
+#| eval: false
+pool <- mizu::mizu_pool(2L)
+m_par <- mean(b, pool = pool)
+t_par <- min(replicate(2, system.time(mean(b, pool = pool))[["elapsed"]]))
+mizu::mizu_pool_stop(pool)
+```
+
+The recorded results use `r res$mean_scenario`:
+
+```{r}
+#| label: mean-results
+tab_mean <- data.frame(
+  Sequential = paste0(round(res$mean_seconds, 1), " s"),
+  t(structure(paste0(round(res$mean_par_seconds, 1), " s"),
+              names = paste0("mizu pool (", res$workers, " workers)"))),
+  Speedup = paste0(round(res$mean_speedup, 2), "x"),
+  check.names = FALSE
+)
+knitr::kable(tab_mean,
+  caption = paste0("Mean streamline of a bundle (", res$mean_scenario,
+                   "; wall time, minimum of repeated runs)")
+)
+```
+
+```{r}
+#| label: mean-plot
+barplot(
+  c(res$mean_seconds, res$mean_par_seconds),
+  names.arg = c("sequential", paste0("mizu pool (", res$workers, " workers)")),
+  ylab = "seconds", col = c("grey60", rep("#3fb950", length(res$workers))),
+  main = "Mean streamline of a bundle (20 streamlines, 50 points)"
+)
+```
+
+The pointwise barycenters are heavy (a few hundred milliseconds each —
+POT's fixed-point solver iterates the Bures-Wasserstein barycenter, whose
+matrix square roots dominate), so unlike the pairwise case the per-worker
+setup is amortised almost immediately and the scaling is near linear: the
+8-worker run is `r round(res$mean_speedup[length(res$mean_speedup)], 2)`x
+faster than sequential (per-worker efficiency
+`r round(100 * res$mean_seconds / (8 * res$mean_par_seconds["8"]), 1)`%),
+and the parallel result is identical to the sequential one.
+
 ## Reproducibility
 
 - Reference machine: `r res$machine`; `r res$python`.
 - Timing method: minimum of 3 sequential and 2 parallel runs per pool
-  size, after a warm-up call.
-- Data: 48 synthetic streamlines, `P = 80 + (i mod 41)` points
+  size, after a warm-up call (the mean scenario: minimum of 2 sequential
+  and 2 parallel runs).
+- Data (distances): 48 synthetic streamlines, `P = 80 + (i mod 41)` points
   (i.e. 80--120), `k = 4` components per point, identical covariance
   structure across streamlines (`diag(3) * (1 + j)`), scaled arc
   lengths; see the `sl_gmm()` helper above.
+- Data (mean): `r res$mean_scenario`, same covariance structure.
 - The recorded results were produced by `data-raw/bench-results.R`
   (in the package sources) and shipped as
   `inst/extdata/bench-results.rds`.

@@ -82,6 +82,35 @@ bench_results <- list(
   method      = "minimum of repeated timings (3 sequential, 2 per pool size)"
 )
 
+# --- mean() scenario --------------------------------------------------
+# The pointwise GMM-OT barycenters of a mean streamline are independent
+# fixed-point solves (one per point), so they distribute over the pool the
+# same way the pairwise distances do. Recorded on a moderate bundle so the
+# script stays fast; see vignettes/bot-benchmark.qmd.
+set.seed(7)
+S_mean <- 20L
+P_mean <- 50L
+sl_mean <- lapply(1:S_mean, function(i) sl_gmm(P = P_mean, k = 4L, scale = i))
+b_mean <- fiber::bundle(streamlines = sl_mean)
+invisible(mean(b_mean))  # warm the Python bridge
+t_seq_mean <- min(replicate(2, system.time(mean(b_mean))[["elapsed"]]))
+t_par_mean <- numeric(length(n_pool))
+names(t_par_mean) <- n_pool
+for (i in seq_along(n_pool)) {
+  pool <- mizu::mizu_pool(n_pool[i])
+  on.exit(mizu::mizu_pool_stop(pool), add = TRUE)
+  invisible(mean(b_mean, pool = pool))
+  t_par_mean[i] <- min(replicate(2, system.time(mean(b_mean, pool = pool))[["elapsed"]]))
+  mizu::mizu_pool_stop(pool)
+  on.exit(NULL)
+}
+bench_results$mean_seconds <- t_seq_mean
+bench_results$mean_par_seconds <- t_par_mean
+bench_results$mean_speedup <- t_seq_mean / t_par_mean
+bench_results$mean_scenario <- paste0(
+  S_mean, " streamlines, ", P_mean, " points each, k = 4"
+)
+
 ## These results are internal (used by the benchmark vignette), not a
 ## user-facing dataset, so they ship in inst/extdata per the Writing R
 ## Extensions convention (section 1.1.6) rather than in data/.
