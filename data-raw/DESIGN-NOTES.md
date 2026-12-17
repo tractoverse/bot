@@ -29,6 +29,25 @@ workers):
    cross-worker contention (8 Python processes sharing 14 cores/memory
    bandwidth). Not an R bug, not fixable in R.
 
+   **OS scheduling options were investigated and rejected**: this machine is
+   an M-series with 10 P-cores + 4 E-cores (14 logical); supply of P-cores is
+   the throughput limit (not per-core assignment, which only matters at 8+).
+   macOS exposes no unprivileged core-affinity API (`taskset`/`taskpolicy`
+   absent from PATH; `setpriority(2)`/`psnice` raises are EACCES for the bot
+   case, as tested). Darwin's scheduler already migrates threads among cores
+   at µs granularity and idles nothing on a busy machine, so pinning would
+   only add EACCES and admin complexity. The measured workers-per-count
+   scaling (`1.86×/3.49×/5.93×` at 2/4/8 workers) is directly
+   workers-vs-cores, not affinity. Decision: keep `.n_chunks = n_workers`,
+   cap workers at 8 (≈10 P-cores minus booking), and let the OS schedule.
+   No OS-level priority or affinity changes are planned; the fixed 1.3× is
+   scheduler/syscall/memory-bandwidth contention across processes and is not
+   reducible from R or Python without (unavailable) root privileges.
+   Revisit only if profiling on a Linux/HPC build shows measurable gain.
+   Contention clock: each worker runs its own Python interpreter (the GIL is
+   per-process, so there is no shared-GIL; the fixed overhead is scheduler +
+   syscall + memory-bandwidth contention across independent processes).
+
 3. **mean (old, per-point)**: per-point solve = 554 ms sequential (K=20,
    k=4, 100 iterations). Decomposition: 100 rounds × (K=20 plans @ ~0.07 ms
    each + projection 0.16 ms) = 0.22 s, plus **~0.33 s (60%) per-round
@@ -91,7 +110,37 @@ per-point solves are independent fixed-point iterations, so they can be
   `w_bar = NULL`. Using the reference's own weights would change the plans and
   the result (caught by the k=2 identical-bundle test).
 
-### R/Python bridge gotchas (reticulate)
+### Vendored / linked code provenance and license (addendum)
+
+`inst/python/gmm_ot.py` links **POT's** `emd_c` (network simplex) as the
+hot path with `emd2()` fallback; the batched barycenter uses the same
+`emd_c` plans. Full license note:
+
+- POT (`ot` package) is **MIT** — confirmed in
+  `pot-0.9.7.post1.dist-info/licenses/LICENSE` (MIT, POT contributors).
+- The `emd_c` symbol resolves to `ot.lp.emd_wrap`, a compiled extension of
+  **MIT POT** origin; POT's network simplex is authored by Rémi Flamary
+  (`_network_simplex.py` header is MIT) and is *not* LEMON-derived in this
+  version. No LEMON/Boost headers or sources are present in POT 0.9.7.
+- `ot.gmm.gmm_ot_loss` itself calls `emd2` internally (`from .lp import
+  emd2`), so the same linkage POT uses for GMM-OT is exactly the linkage
+  `bot` uses. Runtime-linking a MIT library's function does not create
+  obligations under POT's MIT terms (MIT permits use without notice).
+- No code is vendored: `bot` ships *none* of POT, LEMON, or numpy; it only
+  imports at runtime (MIT). No redistribution triggers the "vendored code"
+  memory rule — this is a runtime dependency on an MIT package, not an
+  embedding.
+- ACTION: if an HPC/user site reports a LEMON-derived POT (`<0.9` or a
+  distro build), the license note still holds (LEMON is BSD-3), but record
+  the exact solver provenance there before filing.[^1]
+
+[^1]: LEMON (LEMON Graph Library) is BSD-3-Clause; POT's historical
+      `emd_wrap.cpp` carried `// Copyright (c) 2012, LEMON project` headers.
+      POT 0.9.7's pure-Python network simplex has no LEMON header, and the
+      compiled `emd_wrap.so` contains no LEMON strings, so we see no LEMON
+      headers in the installed package. The note above is defensive.
+
+## R/Python bridge gotchas (reticulate)
 
 - `import_main(convert = FALSE)` returns an opaque Python tuple; `res[[1]]` on
   it indexes Python-style and raises "tuple index out of range". Convert with
@@ -101,6 +150,17 @@ per-point solves are independent fixed-point iterations, so they can be
   `nrow()` sees K, not 1.
 - POT mutates its init arrays in place — initialise from copies (`.as_py`
   forces a writable numpy copy).
+
+## Batch/fallback boundaries
+
+`mean()` ships two parallel paths: `.mean_barycenters_batched` (constant
+reference component counts; one `.n_chunks = n_workers` batch per worker;
+result is bit-for-bit identical to sequential) and `.mean_barycenters_bypoint`
+(variable counts; one task per point, `.n_chunks = P`; takes the same `pool`
+argument). The standalone `gmm_barycenter()` (per-list-of-GMMs) stays
+per-point, mirroring POT's `gmm_barycenter_fixed_point` signature; it has no
+`pool` argument. If a future PR batches the standalone function, the same
+`(S, P, ...)` reshape and `w_bar = NULL`→uniform rule apply.
 
 ## 4. Open questions
 
