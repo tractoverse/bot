@@ -9,7 +9,10 @@
 
 * `dist()` computes pairwise GMM-OT distances within a bundle (or
   against a second bundle or streamline) and supports parallel
-  computation over a 'mizu' pool.
+  computation over a 'mizu' pool. The pairwise map resolves each
+  streamline's resampled GMM view and batch arrays once per worker
+  instead of once per pair, so the per-pair R-side assembly cost
+  shrinks as the bundle grows.
 
 * `mean()` computes the GMM-OT barycentric mean streamline of a
   bundle, using the fixed-point solver of `ot.gmm`.

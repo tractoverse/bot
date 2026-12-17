@@ -123,3 +123,64 @@ gmm_distance <- function(x, y, n_points = NULL, ...) {
   }
   list(means = m, covs = C, w = W)
 }
+
+# Distance between one pair of streamlines, reusing per-streamline resampled
+# GMM views from a worker-side cache. In a pairwise dist() map each streamline
+# participates in ~(S-1) pairs, but its resampled points, gmm_view() and batch
+# arrays are identical across those pairs, so the cache (a per-worker
+# environment keyed by the streamline's index in the bundle, see
+# .map_pair_distances()) stores one prep per (index, point count) and one set
+# of K-padded batch arrays per (index, point count, K).
+.pair_dist_cached <- function(x, y, cache_x, cache_y, ix, iy) {
+  nx <- x@n_points
+  ny <- y@n_points
+  P <- if (nx == ny) nx else max(nx, ny)
+  px <- .prep_cached(cache_x, ix, x, P)
+  py <- .prep_cached(cache_y, iy, y, P)
+  K <- max(
+    vapply(px$view$w, length, integer(1L)),
+    vapply(py$view$w, length, integer(1L))
+  )
+  bx <- .batch_cached(px, K)
+  by <- .batch_cached(py, K)
+  # symmetric arc-length weights: mean of the two segment-length grids
+  seg <- (sqrt(rowSums(diff(px$s@points)^2)) +
+    sqrt(rowSums(diff(py$s@points)^2))) / 2
+  n <- px$n
+  vals <- .gmm_ot_loss_batched_py(
+    bx$means, bx$covs, bx$w,
+    by$means, by$covs, by$w
+  )
+  sqrt(sum(seg * (vals[-1] + vals[-n]) / 2))
+}
+
+# lazily compute and cache the resampled (to P points) streamline, its
+# gmm_view() and a slot for the K-padded batch arrays; one entry per
+# (streamline index, point count)
+.prep_cached <- function(cache, idx, s, P) {
+  key_idx <- as.character(idx)
+  if (is.null(cache[[key_idx]])) cache[[key_idx]] <- new.env(parent = emptyenv())
+  sub <- cache[[key_idx]]
+  key <- as.character(P)
+  prep <- sub[[key]]
+  if (is.null(prep)) {
+    xs <- if (s@n_points != P) .reparam(s, P) else s
+    prep <- sub[[key]] <- list(
+      s = xs,
+      n = xs@n_points,
+      view = gmm_view(xs),
+      batch = new.env(parent = emptyenv())
+    )
+  }
+  prep
+}
+
+# K-zero-padded batch arrays of a prepped streamline, cached per K (K takes
+# only the component widths present in the bundle, so at most a few entries)
+.batch_cached <- function(prep, K) {
+  key <- as.character(K)
+  if (is.null(prep$batch[[key]])) {
+    prep$batch[[key]] <- .gmm_batch_arrays(prep$view, prep$n, K)
+  }
+  prep$batch[[key]]
+}

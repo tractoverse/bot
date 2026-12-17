@@ -170,12 +170,7 @@ machine. The scaling is not perfectly linear: doubling the workers
 slashes the wall time (the 8-worker run is `r round(res$speedup[length(res$speedup)] / res$speedup[1], 2)`x faster than 2 workers), but each
 added worker buys a little less than its ideal share — the per-worker
 efficiency (sequential time divided by `workers` times the parallel
-wall time) is `r round(100 * res$seq_seconds / (8 * res$par_seconds["8"]), 1)`% with 8 workers. What the pool cannot hide is the part of the
-per-pair cost that is *not* Python compute: resampling the two
-streamlines onto a common arc-length grid, assembling the batch arrays,
-and the R→Python marshalling take on the order of a millisecond per
-pair, and every worker does that serially on top of the OT solves. The
-OT solves themselves distribute cleanly — each pair is an independent
+wall time) is `r round(100 * res$seq_seconds / (8 * res$par_seconds["8"]), 1)`% with 8 workers. The pool pays two kinds of cost on top of the OT solves themselves. First, a per-worker setup: each R worker resolves the Python bridge and ships the bundle once, and this fixed cost dominates small workloads. Second, per pair, the R-side work that resamples the two streamlines onto a common arc-length grid, assembles their zero-padded batch arrays and marshals them into the batched Python call. That R-side work is *cached per streamline* inside each worker: every streamline is re-resolved (resampled, viewed and batch-assembled) only once per map, and the ~$S-1$ pairs that share it reuse the cached arrays, so its per-pair share shrinks as the bundle grows. The OT solves themselves distribute cleanly — each pair is an independent
 batched Python call whose per-point arithmetic is vectorised in numpy
 and whose [OT solve](bot-api.qmd#batched-python-calls-and-the-gil) is a
 single low-level C call, so once a worker is past its setup there is
