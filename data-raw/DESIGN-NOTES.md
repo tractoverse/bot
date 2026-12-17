@@ -157,10 +157,14 @@ hot path with `emd2()` fallback; the batched barycenter uses the same
 reference component counts; one `.n_chunks = n_workers` batch per worker;
 result is bit-for-bit identical to sequential) and `.mean_barycenters_bypoint`
 (variable counts; one task per point, `.n_chunks = P`; takes the same `pool`
-argument). The standalone `gmm_barycenter()` (per-list-of-GMMs) stays
-per-point, mirroring POT's `gmm_barycenter_fixed_point` signature; it has no
-`pool` argument. If a future PR batches the standalone function, the same
-`(S, P, ...)` reshape and `w_bar = NULL`→uniform rule apply.
+argument). The standalone `gmm_barycenter()` accepts either the historical
+list of per-point GMMs (P = 1, delegating to
+`gmm_barycenter_fixed_point` — unchanged) or a list of P point-lists each of S
+per-point GMMs, which is solved as one batched call with an optional `pool`
+distributing the P points (same `(S, P, ...)` reshape and `w_bar = NULL`→uniform
+rule as `.mean_barycenters_batched`; the first GMM of each point-list
+initialises that point's barycenter and must have the reference component count
+K).
 
 ## 4. Open questions
 
