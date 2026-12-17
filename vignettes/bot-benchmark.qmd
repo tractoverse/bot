@@ -187,7 +187,9 @@ the number of cores.
 The [mean()](bot-api.qmd#mean) of a bundle is computed pointwise: at each
 of the `P` arc-length positions the per-point GMMs of all S streamlines are
 averaged with the GMM-OT barycenter (a fixed-point solve). The P solves are
-independent, so `mean(b, pool = pool)` distributes them over the pool just
+independent, so they are computed in one batched Python call (the point
+dimension is vectorised, with the same fixed-point rounds as POT's solver),
+and `mean(b, pool = pool)` splits the P positions over the pool's workers just
 like the pairwise distances:
 
 ```{r}
@@ -226,14 +228,22 @@ barplot(
 )
 ```
 
-The pointwise barycenters are heavy (a few hundred milliseconds each —
-POT's fixed-point solver iterates the Bures-Wasserstein barycenter, whose
-matrix square roots dominate), so unlike the pairwise case the per-worker
-setup is amortised almost immediately and the scaling is near linear: the
-8-worker run is `r round(res$mean_speedup[length(res$mean_speedup)], 2)`x
-faster than sequential (per-worker efficiency
-`r round(100 * res$mean_seconds / (8 * res$mean_par_seconds["8"]), 1)`%),
-and the parallel result is identical to the sequential one.
+The pointwise barycenters are heavy (each is a fixed-point iteration of the
+Bures-Wasserstein barycenter, dominated by matrix square roots), but they are
+computed in *one* batched Python call — the P positions are vectorised in the
+bundled module, about 10x faster than POT's per-point solver (see
+data-raw/DESIGN-NOTES.md). At ~2 s for 20 streamlines the sequential mean is
+cheap enough that mizu parallelism no longer pays off on this machine: with
+only 2 workers the pool run is slower than sequential (the batched per-point
+cost is below the per-worker setup and shipping overhead), and the 8-worker
+speedup is `r round(res$mean_speedup[length(res$mean_speedup)], 2)`x. The
+pool's remaining virtue is correctness: the parallel mean is bit-for-bit
+identical to the sequential one (`tolerance = 0`), so it is safe to use when a
+mean over many points or many streamlines makes batching alone insufficient.
+
+The recorded results also show the sequential mean before batching: the
+per-point POT solver needed 20.7 s for the same scenario (see the design note
+for the breakdown), which is what the pool scaling originally targeted.
 
 ## Reproducibility
 

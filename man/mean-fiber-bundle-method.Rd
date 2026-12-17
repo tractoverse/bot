@@ -4,6 +4,12 @@
 \alias{mean-fiber-bundle-method}
 \alias{mean,fiber::bundle-method}
 \title{\code{\link[=mean]{mean()}} method for \code{bundle} objects}
+\arguments{
+\item{pool}{Optional. A mizu pool handle (see \code{mizu::mizu_pool()}) whose R
+workers compute the per-point barycenters in parallel. \code{NULL} (the
+default) runs sequentially. Ignored (falling back to sequential) when
+mizu is not available.}
+}
 \value{
 A \code{fiber::streamline} carrying the mean per-point GMMs in
 \verb{@point_data}.
@@ -22,8 +28,14 @@ the mean point path.
 
 \code{x} must be a \code{fiber::bundle} of GMM-valued streamlines. The optional
 \code{n_points} forces every streamline onto exactly this many points before the
-mean is computed; by default the maximally-resampled grid is used. Further
-arguments in \code{...} are unused and only kept for extensibility.
+mean is computed; by default the maximally-resampled grid is used.
+
+With a \href{https://shikokuchuo.net/mizu/}{mizu} pool (see below), the pointwise
+barycenters are distributed over the pool's R worker processes; without one
+(the default) they run sequentially in the calling session. Workers must
+have \code{bot} installed; they re-resolve the Python bridge lazily (see
+\code{\link[=gmm_distance]{gmm_distance()}}). Further arguments in \code{...} are unused and only kept for
+extensibility.
 }
 \examples{
 \dontshow{if (reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("ot.gmm")) withAutoprint(\{ # examplesIf}

@@ -26,8 +26,9 @@ as sets of streamlines carrying a per-point Gaussian mixture model
 
 Two streamlines are compared by resampling (via \code{\link[fiber:reparametrize]{fiber::reparametrize()}})
 onto a common number of points \code{P = max(n_points(x), n_points(y))}, then
-integrating the squared GMM-OT distance (from \code{ot.gmm.gmm_ot_loss}) between
-the two GMMs attached to each arc-length position with the trapezoidal rule
+integrating the squared GMM-OT distance (the \code{ot.gmm.gmm_ot_loss} of Delon
+& Desolneux, computed for all positions in one batched call) between the
+two GMMs attached to each arc-length position with the trapezoidal rule
 along the symmetric arc-length grid; the square root of the integral is
 the distance.
 

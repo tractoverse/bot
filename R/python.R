@@ -50,18 +50,37 @@
 # handle; import_main() keeps it independent of the source path across runs.
 .batched_gmm_ot_loss_py <- function() {
   if (is.null(.gmm_cache$batched_loss)) {
-    path <- .python_module_path()
-    if (!nzchar(path) || !file.exists(path)) {
-      stop(
-        "bot's bundled Python module inst/python/gmm_ot.py is missing.\n",
-        "Reinstall the package (the module is installed under <libpath>/python/).",
-        call. = FALSE
-      )
-    }
-    reticulate::py_run_file(path)
+    .load_python_module()
     .gmm_cache$batched_loss <- reticulate::import_main(convert = FALSE)$batched_gmm_ot_loss
   }
   .gmm_cache$batched_loss
+}
+
+# Resolve (and cache) the bundled `batched_gmm_barycenter` Python function.
+.batched_gmm_barycenter_py <- function() {
+  if (is.null(.gmm_cache$batched_barycenter)) {
+    .load_python_module()
+    .gmm_cache$batched_barycenter <- reticulate::import_main(convert = FALSE)$batched_gmm_barycenter
+  }
+  .gmm_cache$batched_barycenter
+}
+
+# Source inst/python/gmm_ot.py into the main Python module (shared by the two
+# batched bridges). Validates the ot.gmm dependency first so that a missing
+# POT yields the informative bot error instead of a raw ModuleNotFoundError
+# from `from ot.lp import emd2`.
+.load_python_module <- function() {
+  .gmm_py()
+  path <- .python_module_path()
+  if (!nzchar(path) || !file.exists(path)) {
+    stop(
+      "bot's bundled Python module inst/python/gmm_ot.py is missing.\n",
+      "Reinstall the package (the module is installed under <libpath>/python/).",
+      call. = FALSE
+    )
+  }
+  reticulate::py_run_file(path)
+  invisible(NULL)
 }
 
 # Convert an R vector/matrix/array to a writable numpy float64 array (POT's
@@ -102,6 +121,30 @@
     .as_py(m_s), .as_py(m_t), .as_py(C_s), .as_py(C_t),
     .as_py(w_s), .as_py(w_t)
   ))
+}
+
+# Batch bridge: GMM-OT barycenters for P points in ONE Python call.
+# m_s, C_s, w_s are the (S, P, K, 3) / (S, P, K, 3, 3) / (S, P, K) arrays of
+# the bundle's streamlines (S of them); m_init, C_init, w_bar are the (P, K, 3)
+# / (P, K, 3, 3) / (P, K) initialisation (reference GMM), weights the length-S
+# barycenter coefficients. Returns list(means = (P, K, 3), covs = (P, K, 3, 3)).
+# See inst/python/gmm_ot.py (batched_gmm_barycenter) for the algorithm.
+.gmm_barycenter_batched_py <- function(m_s, C_s, w_s, m_init, C_init, w_bar,
+                                       weights, iterations = 100L) {
+  .gmm_py()
+  fn <- .batched_gmm_barycenter_py()
+  # convert = FALSE (import_main) keeps the result an opaque Python tuple, on
+  # which res[[1]]/res[[2]] would index Python-style (x[1]/x[2]) and raise
+  # "tuple index out of range"; convert it to an R list first.
+  res <- reticulate::py_to_r(fn(
+    .as_py(m_s), .as_py(C_s), .as_py(w_s),
+    .as_py(m_init), .as_py(C_init), .as_py(w_bar),
+    .as_py(weights), iterations = as.integer(iterations)
+  ))
+  list(
+    means = array(as.numeric(res[[1]]), dim = dim(res[[1]])),
+    covs = array(as.numeric(res[[2]]), dim = dim(res[[2]]))
+  )
 }
 
 # Compute the GMM-OT barycenter of a list of per-point GMMs, all centred at a

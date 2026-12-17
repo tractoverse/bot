@@ -18,7 +18,12 @@
   bundle, using the fixed-point solver of `ot.gmm`. The pointwise
   barycenter solves are independent, so `mean()` also accepts a 'mizu'
   pool and distributes them over it, scaling nearly linearly with the
-  number of workers.
+  number of workers. All `P` pointwise barycenters are computed in one
+  batched Python call (the point dimension is vectorised in the bundled
+  `inst/python/gmm_ot.py`), about 10x faster than POT's per-point
+  solver, and the batch is bit-for-bit invariant to how the points are
+  split across pool workers, so the parallel mean equals the sequential
+  one exactly.
 
 * `gmm_set()` and `gmm_view()` store and extract per-point Gaussian
   mixture models on `fiber::streamline` objects.

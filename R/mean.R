@@ -56,12 +56,111 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L) {
 }
 
 # Pointwise GMM-OT barycenters of the bundle at every position i in 1..P.
-# Each position's barycenter is an independent fixed-point solve, so with a
-# mizu pool the P positions are distributed over the pool's R worker
-# processes (like .map_pair_distances() for dist()); without one (or when
-# mizu is unavailable) they run sequentially in this session. The returned
-# list is indexed by position.
+# All P positions are solved in ONE batched Python call (batched_gmm_barycenter,
+# see inst/python/gmm_ot.py): the per-point solves are independent fixed point
+# iterations, so the batch is bit-for-bit invariant to how the P points are
+# split across calls. With a mizu pool the P points are therefore distributed
+# over the pool's R worker processes (like .map_pair_distances() for dist()),
+# each worker computing the batch for its slice of points; without one (or when
+# mizu is unavailable) the whole batch runs in this session. The returned list
+# is indexed by position.
 .mean_barycenters <- function(gv, ref_idx, P, pool) {
+  # The batched path requires every point's barycenter to have the same number
+  # of components (the projection scale n in POT's solver is the reference
+  # component count of that point). This holds whenever the reference GMM's
+  # per-point counts are constant; otherwise fall back to per-point solves.
+  k_ref <- vapply(gv[[ref_idx]]$w, length, integer(1L))
+  if (length(unique(k_ref)) == 1L) {
+    .mean_barycenters_batched(gv, ref_idx, P, pool)
+  } else {
+    .mean_barycenters_bypoint(gv, ref_idx, P, pool)
+  }
+}
+
+# Batched path: all P positions' barycenters share the reference's K
+# components, so they group into one (S, P, K, ...) array and are solved in a
+# single Python call per worker (see R/python.R, .gmm_barycenter_batched_py).
+# With a pool the P points are split into one chunk per worker; without one
+# (or when mizu is unavailable) the whole batch runs in this session. Each
+# worker's batch is bit-for-bit invariant to the point split, so the pool
+# result equals the sequential one exactly.
+.mean_barycenters_batched <- function(gv, ref_idx, P, pool) {
+  S <- length(gv)
+  K <- length(gv[[ref_idx]]$w[[1L]])
+  # The barycenter keeps the reference's component count K, but a source
+  # streamline may have more components (its per-point GMM is then transported
+  # with a (K, k_src) plan, as in POT's per-point solver). Assemble the source
+  # arrays with the max component count over all streamlines and points;
+  # components beyond each point's own count are zero-padded and contribute
+  # nothing to the OT.
+  K_src <- max(vapply(gv, function(g)
+    max(vapply(g$w, length, integer(1L))), integer(1L)))
+  # assemble the per-streamline arrays, zero-padding components beyond each
+  # point's own count (zero-weight components contribute nothing to the OT)
+  m_s <- array(0, c(S, P, K_src, 3L))
+  C_s <- array(0, c(S, P, K_src, 3L, 3L))
+  w_s <- array(0, c(S, P, K_src))
+  for (s in seq_len(S)) {
+    g <- gv[[s]]
+    for (i in seq_len(P)) {
+      k_i <- length(g$w[[i]])
+      m_s[s, i, seq_len(k_i), ] <- matrix(rep(g$means[i, ], each = k_i), nrow = k_i)
+      C_s[s, i, seq_len(k_i), , ] <- g$covs[[i]]
+      w_s[s, i, seq_len(k_i)] <- g$w[[i]]
+    }
+  }
+  # initialise every point's barycenter from the reference GMM at that point;
+  # w_bar is uniform (POT's fixed-point solver defaults to uniform when the
+  # per-point path passes w_bar = NULL), not the reference's own weights
+  m_init <- array(0, c(P, K, 3L))
+  C_init <- array(0, c(P, K, 3L, 3L))
+  w_bar <- matrix(1 / K, P, K)
+  for (i in seq_len(P)) {
+    k_i <- length(gv[[ref_idx]]$w[[i]])
+    m_init[i, seq_len(k_i), ] <- matrix(
+      rep(gv[[ref_idx]]$means[i, ], each = k_i), nrow = k_i)
+    C_init[i, seq_len(k_i), , ] <- gv[[ref_idx]]$covs[[i]]
+  }
+  weights <- rep(1 / S, S)
+  # solve a slice of points; returns a list (one entry per point) of the
+  # per-point barycenter means/covs, each shaped (K, d)/(K, d, d)
+  f <- function(idx, m_s, C_s, w_s, m_init, C_init, w_bar, weights, K) {
+    idx <- as.integer(idx)
+    res <- .gmm_barycenter_batched_py(
+      m_s[, idx, , , drop = FALSE], C_s[, idx, , , , drop = FALSE],
+      w_s[, idx, , drop = FALSE],
+      m_init[idx, , , drop = FALSE], C_init[idx, , , , drop = FALSE],
+      w_bar[idx, , drop = FALSE], weights
+    )
+    lapply(seq_along(idx), function(j) {
+      # res$means[j, , , drop = FALSE] keeps a leading singleton (1, K, d);
+      # unfold it so nrow(means) == K downstream
+      list(
+        means = array(res$means[j, , , drop = FALSE], dim = c(K, 3L)),
+        covs = array(res$covs[j, , , , drop = FALSE], dim = c(K, 3L, 3L))
+      )
+    })
+  }
+  if (is.null(pool) ||
+      !requireNamespace("mizu", quietly = TRUE) ||
+      !inherits(pool, "mizu_pool")) {
+    return(f(seq_len(P), m_s, C_s, w_s, m_init, C_init, w_bar, weights, K))
+  }
+  # one chunk per worker so each worker batch-solves its slice of points
+  n_workers <- length(mizu::mizu_pool_info(pool)$workers)
+  handle <- mizu::mizu_map(
+    pool, seq_len(P), f, .n_chunks = n_workers,
+    m_s = m_s, C_s = C_s, w_s = w_s,
+    m_init = m_init, C_init = C_init, w_bar = w_bar, weights = weights, K = K
+  )
+  unlist(mizu::mizu_collect(handle), recursive = FALSE)
+}
+
+# Fallback: per-point sequential/pooled solves (variable component counts).
+# Each position's barycenter is an independent fixed-point solve, so with a
+# pool the P positions are distributed over the pool's R worker processes like
+# .map_pair_distances() for dist().
+.mean_barycenters_bypoint <- function(gv, ref_idx, P, pool) {
   f <- function(i, gv, ref_idx) {
     gm <- lapply(gv, .point_gmm, i = i)
     # order so the reference GMM comes first; gmm_barycenter initialises the
