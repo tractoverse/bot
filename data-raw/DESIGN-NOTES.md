@@ -13,8 +13,11 @@ workers):
 
 |     | seq | 2w  | 4w  | 8w  |
 | --- | --- | --- | --- | --- |
-| **dist** (48 streamlines, 1128 pairs) | 4.497 s | 1.86× | 3.49× | 5.93× |
-| **mean** (20 streamlines, 50 points, k=4) | 20.71 s | 1.95× | 3.62× | 6.41× |
+| **dist** (192 streamlines, 18336 pairs, P 176-256) | 102.9 s | 1.71× | 3.13× | 5.56× |
+| **dist** (96 streamlines, 4560 pairs, P 128-192) | 21.8 s | 1.77× | 3.28× | 5.70× |
+| **dist** (48 streamlines, 1128 pairs, P 80-120) | 4.1 s | 1.77× | 3.31× | 5.37× |
+| **mean** (60 streamlines, 150 points, k=4) | 17.6 s | 0.91× | 1.75× | 3.24× |
+| **mean** (20 streamlines, 50 points, k=4, batched) | 2.0 s | 0.91× | 1.73× | 3.05× |
 
 ### Findings
 
@@ -22,12 +25,14 @@ workers):
    `OMP_NUM_THREADS=''` reproduces the recorded 8-worker numbers, so there is
    no BLAS oversubscription.
 
-2. **dist**: per-pair cost is ~3.99 ms, all inside Python; the R loop and mizu
-   dispatch are negligible (1128 no-op tasks = 0.5 ms; a 1-worker pool ratio
-   is 1.033). The 8-worker observed/ideal ratio is constant ~1.3× across
-   bundle sizes (1.31× at 276 pairs, 1.27× at 1128 pairs) — a fixed ~1.3×
-   cross-worker contention (8 Python processes sharing 14 cores/memory
-   bandwidth). Not an R bug, not fixable in R.
+2. **dist**: per-pair cost is ~3.6-5.6 ms (grows with P: 3.63 ms at
+   P 80-120, 4.78 ms at P 128-192, 5.61 ms at P 176-256), all inside Python;
+   the R loop and mizu dispatch are negligible (1128 no-op tasks = 0.5 ms; a
+   1-worker pool ratio is 1.033). The 8-worker observed/ideal ratio is
+   constant ~1.4× across bundle sizes (1.49× at 1128 pairs, 1.40× at 4560
+   pairs, 1.44× at 18336 pairs) — a fixed ~1.4× cross-worker contention (8
+   Python processes sharing 14 cores/memory bandwidth). Not an R bug, not
+   fixable in R.
 
    **OS scheduling options were investigated and rejected**: this machine is
    an M-series with 10 P-cores + 4 E-cores (14 logical); supply of P-cores is
@@ -37,10 +42,11 @@ workers):
    case, as tested). Darwin's scheduler already migrates threads among cores
    at µs granularity and idles nothing on a busy machine, so pinning would
    only add EACCES and admin complexity. The measured workers-per-count
-   scaling (`1.86×/3.49×/5.93×` at 2/4/8 workers) is directly
+   scaling (`1.77×/3.31×/5.37×` at 2/4/8 workers for the 48-streamline
+   bundle; `1.71×/3.13×/5.56×` for the 192-streamline one) is directly
    workers-vs-cores, not affinity. Decision: keep `.n_chunks = n_workers`,
    cap workers at 8 (≈10 P-cores minus booking), and let the OS schedule.
-   No OS-level priority or affinity changes are planned; the fixed 1.3× is
+   No OS-level priority or affinity changes are planned; the fixed 1.4× is
    scheduler/syscall/memory-bandwidth contention across processes and is not
    reducible from R or Python without (unavailable) root privileges.
    Revisit only if profiling on a Linux/HPC build shows measurable gain.
@@ -55,10 +61,14 @@ workers):
    `bures_barycenter_fixpoint` (from `ot.gaussian`, default 1000 iterations ×
    2 `sqrtm` each) dominates: 5.0 ms/round × 100 = 0.5 s per point.
 
-4. **mean parallel ceiling**: per-point parallel cost is flat
-   (63.1/62.4/61.4 ms at P=50/100/200); the `ceil(P/8)` tail explains the
-   recorded 80% 8-worker efficiency (89.3% cap at P=50, 96.2% at P=100, 100%
-   at P=200). The rest of the gap is the ~1.2× contention above.
+4. **mean parallel ceiling (batched)**: the batched mean is cheap enough
+   that mizu parallelism no longer pays off on this machine — 2 workers are
+   slower than sequential (~0.9×), and 8 workers reach only ~3.1× (vs the
+   ~5.6× of dist) because the per-point solve is short enough that the
+   per-worker setup and shipping dominate. Speedup grows slightly with P
+   (3.05× at P=50 to 3.24× at P=150 for S=60) as the batch amortises setup.
+   The pool's value is correctness (parallel == sequential exactly), not
+   speed, at these sizes.
 
 5. **`gmm_ot_plan`** = `dist_bures_squared` (~0.053 ms, 70% of the cost) +
    the public `emd()` wrapper (~0.019 ms; the raw `emd_c` is only 0.003 ms).
