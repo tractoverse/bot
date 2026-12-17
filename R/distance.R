@@ -108,6 +108,10 @@ gmm_distance <- function(x, y, n_points = NULL, ...) {
 # streamlines) maximum component count; points with fewer components are
 # zero-padded, which the batched Python loss treats as contributing nothing.
 .gmm_batch_arrays <- function(g, n, K) {
+  # `n` must be the number of points of `g`: the means are assigned whole into
+  # each component slice (m[, j, ] <- g$means), so a mismatch would silently
+  # mis-assign. Callers pass n = nrow(g$means) (the resampled point count).
+  stopifnot(n == nrow(g$means))
   k <- vapply(g$w, length, integer(1L))
   m <- array(0, c(n, K, 3L))
   for (j in seq_len(K)) m[, j, ] <- g$means
