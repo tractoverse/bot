@@ -41,9 +41,15 @@ so the workload parallelises trivially: pass a
 distributed over parallel **R workers**, each resolving the Python
 bridge lazily through reticulate.
 
-This vignette benchmarks a bundle of `S = 48` streamlines of
-80--120 points carrying `k = 4` GMM components per point, i.e.
-`48 * 47 / 2 = 1128` distinct pairs.
+This vignette benchmarks bundles of `S = 12 / 24 / 48` streamlines
+carrying `k = 4` GMM components per point. Points per streamline vary
+with the bundle size: 48 streamlines of 80--120 points (i.e.
+`48 * 47 / 2 = 1128` distinct pairs), 24 of 40--60 (`276` pairs) and 12
+of 20--30 (`66` pairs). Varying both the number of streamlines and the
+number of points per streamline shows how the per-pair cost (dominated
+by the GMM-OT solve over the shared arc-length points) interacts with
+the fixed pool overhead: the workers should pay off only once the
+bundle is large enough to amortise their setup.
 
 ```{r}
 # a helper to build a GMM-valued streamline
@@ -70,6 +76,14 @@ S <- 48L
 s <- lapply(1:S, function(i) sl_gmm(P = 80L + i %% 41, k = 4L, scale = i))
 b <- fiber::bundle(streamlines = s)
 length(b@streamlines)
+
+# smaller bundles for the size sweep below: 24 streamlines of 40-60 points
+# and 12 streamlines of 20-30 points (same k = 4, same covariance structure)
+s24 <- lapply(1:24L, function(i) sl_gmm(P = 40L + i %% 21, k = 4L, scale = i))
+b24 <- fiber::bundle(streamlines = s24)
+s12 <- lapply(1:12L, function(i) sl_gmm(P = 20L + i %% 11, k = 4L, scale = i))
+b12 <- fiber::bundle(streamlines = s12)
+c(P12 = 20 + 12 %% 11, P24 = 40 + 24 %% 21)
 ```
 
 A quick check that the machinery is alive (requires the Python `ot`
@@ -90,7 +104,10 @@ Sequential case:
 ```{r}
 #| label: timing-seq
 #| eval: false
-t_seq <- min(replicate(3, system.time(dist(b))[["elapsed"]]))
+for (b_ in list(b12, b24, b)) {
+  cat("S =", length(b_@streamlines),
+      "seq:", min(replicate(3, system.time(dist(b_))[["elapsed"]])), "s\n")
+}
 ```
 
 Parallel case on two workers:
@@ -99,8 +116,11 @@ Parallel case on two workers:
 #| label: timing-par
 #| eval: false
 pool <- mizu::mizu_pool(2L)
-d_par <- dist(b, pool = pool)
-t_par <- min(replicate(2, system.time(dist(b, pool = pool))[["elapsed"]]))
+for (b_ in list(b12, b24, b)) {
+  invisible(dist(b_, pool = pool))
+  cat("S =", length(b_@streamlines),
+      "par:", min(replicate(2, system.time(dist(b_, pool = pool))[["elapsed"]])), "s\n")
+}
 mizu::mizu_pool_stop(pool)
 ```
 
@@ -112,21 +132,24 @@ recorded results below:
 #| eval: false
 for (w in c(4L, 8L)) {
   pool <- mizu::mizu_pool(w)
-  invisible(dist(b, pool = pool))
-  cat(w, min(replicate(2, system.time(dist(b, pool = pool))[["elapsed"]])), "\n")
+  for (b_ in list(b12, b24, b)) {
+    invisible(dist(b_, pool = pool))
+    cat("S =", length(b_@streamlines), "w =", w,
+        "par:", min(replicate(2, system.time(dist(b_, pool = pool))[["elapsed"]])), "s\n")
+  }
   mizu::mizu_pool_stop(pool)
 }
 ```
 
 We also verified that the parallel result is *identical* to the
-sequential one (max absolute difference `0`).
+sequential one (max absolute difference `0`, for every bundle size).
 
-These two chunks take a couple of minutes (about 4.5 s sequential,
-0.76 s with an 8-worker pool on the reference machine), so they are
-**not evaluated when this vignette is built** — the numbers below are a
-pre-recorded run. To re-time on your own machine, set `eval: true` on
-the chunks above (POT and 'mizu' must be installed; see
-[bot-api](bot-api.qmd) for the Python setup).
+These chunks take a couple of minutes on the reference machine (about
+4.5 s sequential for the 48-streamline bundle, 0.76 s with an 8-worker
+pool), so they are **not evaluated when this vignette is built** — the
+numbers below are a pre-recorded run. To re-time on your own machine,
+set `eval: true` on the chunks above (POT and 'mizu' must be installed;
+see [bot-api](bot-api.qmd) for the Python setup).
 
 ## Recorded results
 
@@ -134,27 +157,39 @@ the chunks above (POT and 'mizu' must be installed; see
 #| label: results
 res <- readRDS(system.file("extdata", "bench-results.rds", package = "bot"))
 pool_cols <- paste0("mizu pool (", res$workers, " workers)")
-tab <- data.frame(
-  Sequential = paste0(round(res$seq_seconds, 1), " s"),
-  t(structure(paste0(round(res$par_seconds, 1), " s"), names = pool_cols)),
-  Speedup = paste0(round(res$speedup, 2), "x"),
+# one row per bundle size (S = 12 / 24 / 48); recorded in bench_results$by_size
+tab <- do.call(rbind, lapply(res$by_size, function(r) data.frame(
+  Streamlines = r$S,
+  Pairs = r$n_pairs,
+  Sequential = paste0(round(r$seq_seconds, 1), " s"),
+  t(structure(paste0(round(r$par_seconds, 1), " s"), names = pool_cols)),
+  Speedup = paste0(round(r$speedup, 2), "x"),
   check.names = FALSE
-)
+)))
 knitr::kable(tab,
-  caption = paste0("Pairwise GMM-OT distances within a bundle (",
-                   res$S, " streamlines, ", res$n_pairs,
-                   " pairs; wall time, minimum of repeated runs)")
+  caption = paste0("Pairwise GMM-OT distances within bundles of S streamlines ",
+                   "(k = 4 components per point; ",
+                   "points per streamline stated in the text; wall time, ",
+                   "minimum of repeated runs)")
 )
 ```
 
 ```{r}
 #| label: plot
-barplot(
-  c(res$seq_seconds, res$par_seconds),
-  names.arg = c("sequential", paste0("mizu pool (", res$workers, " workers)")),
-  ylab = "seconds", col = c("grey60", rep("#3fb950", length(res$workers))),
-  main = "Pairwise GMM-OT distances, 1128 pairs"
-)
+# three panels, one per bundle size, sharing the same y-axis so the effect
+# of bundle size on absolute time is visible
+ymax <- max(vapply(res$by_size, function(r) r$seq_seconds, numeric(1)))
+par(mfrow = c(1, 3))
+for (r in res$by_size) {
+  barplot(
+    c(r$seq_seconds, r$par_seconds),
+    names.arg = c("seq", paste0("pool ", r$workers)),
+    ylab = "seconds", ylim = c(0, ymax * 1.1),
+    col = c("grey60", rep("#3fb950", length(r$workers))),
+    main = paste0("S = ", r$S, " (", r$n_pairs, " pairs)"),
+    cex.names = 0.7
+  )
+}
 ```
 
 ```{r}
@@ -163,24 +198,43 @@ cat("measured on", res$date, "|", res$machine, "|", res$python, "\n")
 cat("sequential vs parallel: max absolute difference", res$max_abs_diff, "\n")
 ```
 
-The `Speedup` column shows speedups from `r round(res$speedup[1], 2)`x
-with 2 workers up to `r round(res$speedup[length(res$speedup)], 2)`x
-with `r res$workers[length(res$workers)]` workers on the reference
-machine. The scaling is not perfectly linear: doubling the workers
-slashes the wall time (the 8-worker run is `r round(res$speedup[length(res$speedup)] / res$speedup[1], 2)`x faster than 2 workers), but each
+The table shows the size sweep at a glance. With `S = 12` streamlines
+(66 pairs, 20--30 points each) the pool barely pays off even at 8
+workers: the per-worker setup — starting the R worker, resolving the
+Python bridge (a cold `import ot` alone costs about 0.36 s) and
+shipping the bundle — is a large share of the ~`r round(res$by_size[[1]]$seq_seconds, 1)` s sequential runtime, so the parallel wall time
+stays flat. Growing to `S = 24` (276 pairs) the same setup is amortised
+over more work and the 8-worker speedup jumps to
+`r round(res$by_size[[2]]$speedup["8"], 2)`x; at `S = 48` (1128 pairs) it
+reaches `r round(res$by_size[[3]]$speedup["8"], 2)`x. The scaling is not
+perfectly linear: doubling the workers slashes the wall time, but each
 added worker buys a little less than its ideal share — the per-worker
-efficiency (sequential time divided by `workers` times the parallel
-wall time) is `r round(100 * res$seq_seconds / (8 * res$par_seconds["8"]), 1)`% with 8 workers. The pool pays two kinds of cost on top of the OT solves themselves. First, a per-worker setup: each R worker resolves the Python bridge and ships the bundle once, and this fixed cost dominates small workloads. Second, per pair, the R-side work that resamples the two streamlines onto a common arc-length grid, assembles their zero-padded batch arrays and marshals them into the batched Python call. That R-side work is *cached per streamline* inside each worker: every streamline is re-resolved (resampled, viewed and batch-assembled) only once per map, and the ~$S-1$ pairs that share it reuse the cached arrays, so its per-pair share shrinks as the bundle grows. The OT solves themselves distribute cleanly — each pair is an independent
-batched Python call whose per-point arithmetic is vectorised in numpy
-and whose [OT solve](bot-api.qmd#batched-python-calls-and-the-gil) is a
-single low-level C call, so once a worker is past its setup there is
-almost no cross-worker interference. Note the contrast with small
-workloads: for a handful of short streamlines the fixed pool cost (a
-few seconds to start the workers and ship the data) dominates and the
-parallel version is *slower* than the sequential one — parallelism only
-pays off for realistically large bundles, where the pairs amortise the
-overhead. Larger bundles, and more workers, scale the same way up to
-the number of cores.
+efficiency with 8 workers on the largest bundle is
+`r round(100 * res$by_size[[3]]$seq_seconds / (8 * res$by_size[[3]]$par_seconds["8"]), 1)`%.
+
+The pool pays two kinds of cost on top of the OT solves themselves.
+First, a per-worker setup: each R worker resolves the Python bridge and
+ships the bundle once, and this fixed cost dominates small workloads —
+exactly the gap between the `S = 12` and `S = 48` rows. Second, per
+pair, the R-side work that resamples the two streamlines onto a common
+arc-length grid, assembles their zero-padded batch arrays and marshals
+them into the batched Python call. That R-side work is *cached per
+streamline* inside each worker: every streamline is re-resolved
+(resampled, viewed and batch-assembled) only once per map, and the
+~$S-1$ pairs that share it reuse the cached arrays, so its per-pair
+share shrinks as the bundle grows. The OT solves themselves distribute
+cleanly — each pair is an independent batched Python call whose
+per-point arithmetic is vectorised in numpy and whose
+[OT solve](bot-api.qmd#batched-python-calls-and-the-gil) is a single
+low-level C call, so once a worker is past its setup there is almost no
+cross-worker interference apart from a fixed ~1.3x contention between
+the Python processes (measured on macOS; see
+data-raw/DESIGN-NOTES.md). The interaction of both effects is what the
+size sweep shows: for a handful of short streamlines the fixed pool
+cost dominates and the parallel version is *slower* than the sequential
+one; as `S` grows the pairs amortise both the setup and the cached
+R-side work, and parallelism pays off. Larger bundles, and more
+workers, scale the same way up to the number of cores.
 
 ## Mean streamline
 
@@ -251,10 +305,13 @@ for the breakdown), which is what the pool scaling originally targeted.
 - Timing method: minimum of 3 sequential and 2 parallel runs per pool
   size, after a warm-up call (the mean scenario: minimum of 2 sequential
   and 2 parallel runs).
-- Data (distances): 48 synthetic streamlines, `P = 80 + (i mod 41)` points
-  (i.e. 80--120), `k = 4` components per point, identical covariance
-  structure across streamlines (`diag(3) * (1 + j)`), scaled arc
-  lengths; see the `sl_gmm()` helper above.
+- Data (distances): three bundle sizes — 48 synthetic streamlines,
+  `P = 80 + (i mod 41)` points (i.e. 80--120); 24 streamlines,
+  `P = 40 + (i mod 21)` (40--60); and 12 streamlines,
+  `P = 20 + (i mod 11)` (20--30). All carry `k = 4` components per
+  point with identical covariance structure across streamlines
+  (`diag(3) * (1 + j)`), scaled arc lengths; see the `sl_gmm()` helper
+  above. The sweep is stored per size in `bench_results$by_size`.
 - Data (mean): `r res$mean_scenario`, same covariance structure.
 - The recorded results were produced by `data-raw/bench-results.R`
   (in the package sources) and shipped as
