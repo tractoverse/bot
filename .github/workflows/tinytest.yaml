@@ -1,0 +1,103 @@
+# Headless tinytest run with POT available, on Linux. With the Python `ot`
+# module installed, the reticulate bridge, the batched loss/barycenter paths,
+# and the mizu pool tests are all exercised (they `exit_file()` when `ot` is
+# missing, so without this job CI never runs them). An informational
+# sequential-timing step prints the same scenario shapes recorded in
+# data-raw/DESIGN-NOTES.md, so Linux numbers can be compared with the macOS
+# table when re-investigating the fixed cross-worker contention (~1.3x on
+# macOS arm64; on Linux/HPC the macOS no-affinity caveat does not apply).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+name: tinytest-pot
+
+permissions: read-all
+
+jobs:
+  tinytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: r-lib/actions/setup-r@v2
+
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: '3.12'
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"all"'
+          extra-packages: any::tinytest
+
+      - name: Install POT (numpy, scipy, ot)
+        run: python -m pip install --quiet pot numpy scipy
+
+      - name: Install package
+        run: R CMD INSTALL .
+
+      - name: Run tinytest suite
+        env:
+          RETICULATE_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          ok <- tinytest::test_package("bot")
+          if (!all(as.logical(ok))) quit(status = 1L)
+        shell: Rscript {0}
+
+      - name: Sequential timings (Linux comparison for DESIGN-NOTES)
+        if: always()
+        continue-on-error: true
+        env:
+          RETICULATE_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          suppressMessages(library(bot))
+          set.seed(2026)
+          # batched dist core: 1128 pairs x k=4 components (matches the
+          # design-note dist scenario sizes; per-pair cost is ~3.99 ms on the
+          # project machine)
+          P <- 1128L; k <- 4L
+          mk <- function() {
+            m <- array(rnorm(P * k * 3, sd = 2), c(P, k, 3L))
+            C <- array(0, c(P, k, 3L, 3L))
+            for (p in seq_len(P)) for (j in seq_len(k)) {
+              A <- matrix(rnorm(9), 3, 3)
+              C[p, j, , ] <- crossprod(A) + 0.5 * diag(3)
+            }
+            list(m = m, C = C, w = array(1 / k, c(P, k)))
+          }
+          a <- mk(); b <- mk()
+          # warm up (first call imports ot through reticulate)
+          invisible(bot:::.gmm_ot_loss_batched_py(a$m, a$C, a$w, a$m, a$C, a$w))
+          t0 <- proc.time()[3]
+          invisible(bot:::.gmm_ot_loss_batched_py(a$m, a$C, a$w, b$m, b$C, b$w))
+          t_dist <- proc.time()[3] - t0
+          # batched mean core: P=50 points, S=20 streamlines, K=20 components
+          Pm <- 50L; S <- 20L; K <- 20L
+          gv <- lapply(seq_len(S), function(s) {
+            list(
+              means = array(rnorm(Pm * 3), c(Pm, 3L)),
+              covs = lapply(seq_len(Pm), function(i) {
+                C <- array(0, c(K, 3L, 3L))
+                for (j in seq_len(K)) C[j, , ] <- diag(3) * (1 + j)
+                C
+              }),
+              w = lapply(seq_len(Pm), function(i) rep(1 / K, K))
+            )
+          })
+          invisible(bot:::.mean_barycenters(gv, 1L, Pm, NULL)) # warm-up
+          t0 <- proc.time()[3]
+          invisible(bot:::.mean_barycenters(gv, 1L, Pm, NULL))
+          t_mean <- proc.time()[3] - t0
+          cat(sprintf(
+            "LINUX-SEQ-TIMINGS dist=%0.2fs (1128 pairs x k=%d) mean=%0.2fs (P=%d S=%d K=%d)\n",
+            t_dist, k, t_mean, Pm, S, K
+          ))
+        shell: Rscript {0}

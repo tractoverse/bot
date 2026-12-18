@@ -18,3 +18,7 @@
 - tinytest evaluates each top-level expression individually, so a top-level `on.exit()` fires immediately — wrap pool/cleanup in a function.
 - mizu: `mizu_alive()` takes a channel, not a pool handle; pool worker count via `mizu::mizu_pool_info(pool)$workers` (a character vector); `mizu_map` passes scalar elements (not data-frame rows) to `.f`, so send streamlines as constant args and indices as the mapped input.
 - Python-side: POT arg order `gmm_ot_loss(m_s, m_t, C_s, C_t, w_s, w_t)`; barycenter mutates init arrays, so copy inits; `lapply` results must be `unname()`d (named lists become Python dicts → KeyError).
+
+## Response hygiene (token-limit stops)
+
+- After a token-limit stop, the dead turn's file contents are GONE: re-reading whole files to "restore context" causes the repeat stop. Freeze the design from notes, then read only the exact line range required for the immediate next edit — and stop reading as soon as that edit is fully specified.

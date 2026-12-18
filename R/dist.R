@@ -115,8 +115,20 @@ S7::method(dist, fiber::streamline) <- function(x, y = NULL, pool = NULL, ...) {
   # normalise to a plain unnamed 2-column matrix (callers produce either a
   # data frame from expand.grid() or a matrix from which(..., arr.ind=TRUE))
   pairs <- unname(as.matrix(pairs))
+  # worker-side cache of resampled per-streamline GMM views; each streamline
+  # participates in ~(S-1) pairs and is re-resolved for every one of them, so
+  # the cache (populated lazily by .pair_dist_cached()) saves the reparam,
+  # gmm_view() and batch-array assembly on all but the first use. The cache
+  # lives in the closure environment, so each mizu worker gets its own copy
+  # when `.f` is serialized once per map.
+  cache <- new.env(parent = emptyenv())
+  cache$x <- new.env(parent = emptyenv())
+  # in the square-symmetric case (dist(bundle)) both sides are the same
+  # streamlines, so share one cache and prep each streamline only once
+  cache$y <- if (identical(Sx, Sy)) cache$x else new.env(parent = emptyenv())
   f <- function(k, Sx, Sy) {
-    bot::gmm_distance(Sx[[pairs[k, 1L]]], Sy[[pairs[k, 2L]]])
+    .pair_dist_cached(Sx[[pairs[k, 1L]]], Sy[[pairs[k, 2L]]],
+                      cache$x, cache$y, pairs[k, 1L], pairs[k, 2L])
   }
   if (is.null(pool) ||
       !requireNamespace("mizu", quietly = TRUE) ||

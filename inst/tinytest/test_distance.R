@@ -112,3 +112,21 @@ expect_equal(gmm_distance(s1, s1, n_points = s1@n_points), 0, tolerance = 1e-8)
 d_empty <- gmm_distance(fiber::bundle(streamlines = list()), s1)
 expect_true(is.matrix(d_empty))
 expect_equal(dim(d_empty), c(0L, 1L))
+
+# ---- worker-side per-streamline cache in .map_pair_distances() ---------------
+# The same pairwise values must come out of the cached path (used for both the
+# sequential and mizu-pool maps) as from the generated dist object, and the
+# cache must stay correct when streamlines repeat across pairs (rectangular
+# case with different bundles on the two sides).
+pairs <- which(lower.tri(matrix(0, length(b1@streamlines), length(b1@streamlines))), arr.ind = TRUE)
+vals_cache <- bot:::.map_pair_distances(pairs, b1@streamlines, b1@streamlines, NULL)
+d_cache <- matrix(0, length(b1@streamlines), length(b1@streamlines))
+for (r in seq_len(nrow(pairs))) {
+  d_cache[pairs[r, 1L], pairs[r, 2L]] <- d_cache[pairs[r, 2L], pairs[r, 1L]] <- vals_cache[r]
+}
+expect_equal(unname(d_cache), unname(as.matrix(dist(b1))), tolerance = 1e-12)
+# rectangular: distinct Sx/Sy share no cache entries
+rect <- expand.grid(i = seq_along(b3@streamlines), j = seq_along(b1@streamlines))
+vals_rect <- bot:::.map_pair_distances(rect, b3@streamlines, b1@streamlines, NULL)
+expect_equal(unname(matrix(vals_rect, nrow = length(b3@streamlines))),
+             unname(dist(b3, b1)), tolerance = 1e-12)

@@ -98,6 +98,95 @@ d <- bot:::.gmm_ot_loss_py(m, C, w, m, C, w)
 expect_true(is.numeric(d) && length(d) == 1 && is.finite(d))
 expect_true(d < 1e-8)
 
+# ---- R/python.R: .gmm_ot_loss_batched_py() matches per-point POT -------------
+
+# The batched path replaces the per-point R->Python loop in .gmm_distance2;
+# it must reproduce ot.gmm.gmm_ot_loss numerically (variable per-point
+# component counts, so both zero-padding directions are exercised).
+set.seed(2026)
+.batched_ref_data <- function() {
+  n <- 11L
+  mk <- function() {
+    k <- sample(1:4, n, replace = TRUE)
+    means <- matrix(rnorm(3 * n, sd = 2), n, 3)
+    covs <- lapply(seq_len(n), function(i) {
+      out <- array(0, c(k[i], 3L, 3L))
+      for (j in seq_len(k[i])) {
+        A <- matrix(rnorm(9), 3, 3)
+        out[j, , ] <- t(A) %*% A + 0.5 * diag(3)
+      }
+      out
+    })
+    w <- lapply(seq_len(n), function(i) {
+      v <- runif(k[i]); v / sum(v)
+    })
+    list(k = k, means = means, covs = covs, w = w)
+  }
+  list(a = mk(), b = mk(), n = n)
+}
+.bat <- .batched_ref_data()
+n <- .bat$n
+kmax <- max(c(unlist(lapply(.bat$a$k, max)), unlist(lapply(.bat$b$k, max))))
+# assemble zero-padded (n, K, 3) / (n, K, 3, 3) / (n, K) arrays, as
+# .gmm_batch_arrays() does
+.batchify <- function(g) {
+  n <- length(g$w)
+  K <- kmax
+  m <- array(0, c(n, K, 3L))
+  for (j in seq_len(K)) m[, j, ] <- g$means
+  C <- array(0, c(n, K, 3L, 3L))
+  W <- matrix(0, n, K)
+  for (i in seq_len(n)) {
+    k <- length(g$w[[i]])
+    C[i, seq_len(k), , ] <- g$covs[[i]]
+    W[i, seq_len(k)] <- g$w[[i]]
+  }
+  list(means = m, covs = C, w = W)
+}
+ba <- .batchify(.bat$a)
+bb <- .batchify(.bat$b)
+# per-point POT reference
+.bat_ref <- numeric(n)
+for (i in seq_len(n)) {
+  g <- function(x, i) {
+    k <- length(x$w[[i]])
+    list(
+      means = matrix(rep(x$means[i, ], each = k), nrow = k),
+      covs = x$covs[[i]],
+      w = x$w[[i]]
+    )
+  }
+  pa <- g(.bat$a, i); pb <- g(.bat$b, i)
+  .bat_ref[i] <- bot:::.gmm_ot_loss_py(pa$means, pa$covs, pa$w, pb$means, pb$covs, pb$w)
+}
+.bat_res <- bot:::.gmm_ot_loss_batched_py(ba$means, ba$covs, ba$w, bb$means, bb$covs, bb$w)
+expect_true(is.numeric(.bat_res) && length(.bat_res) == n)
+expect_equal(.bat_res, .bat_ref, tolerance = 1e-10)
+
+# The missing-module error branch of .batched_gmm_ot_loss_py(). Traced
+# in-process (a subprocess is invisible to covr): with the cache cleared and
+# .python_module_path() mocked to a nonexistent path, the resolver must raise
+# the reinstal hint. bot's namespace bindings are locked, so unlock/assign/
+# restore around the call.
+.mock_bot_path <- function(path, code) {
+  ns <- asNamespace("bot")
+  real <- get(".python_module_path", ns)
+  unlockBinding(".python_module_path", ns)
+  on.exit({
+    assign(".python_module_path", real, envir = ns)
+    lockBinding(".python_module_path", ns)
+  }, add = TRUE)
+  assign(".python_module_path", function() path, envir = ns)
+  force(code)
+}
+.batched_handle <- get("batched_loss", envir = bot:::.gmm_cache)
+assign("batched_loss", NULL, envir = bot:::.gmm_cache)
+.mock_bot_path(file.path(tempdir(), "no-such-dir", "gmm_ot.py"), {
+  err <- tryCatch(bot:::.batched_gmm_ot_loss_py(), error = identity)
+  expect_true(grepl("gmm_ot.py is missing", conditionMessage(err), fixed = TRUE))
+})
+assign("batched_loss", .batched_handle, envir = bot:::.gmm_cache)
+
 # ---- R/python.R: .py_gmm_barycenter() explicit w_bar and 3-list return ------
 
 # two 1-component GMMs at the same (zero) location, covariances I and 2I
