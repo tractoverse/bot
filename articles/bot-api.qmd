@@ -172,13 +172,80 @@ Two more bridge helpers matter:
    `fiber::reparametrize()` (interpolating every scalar-wise
    `@point_data` vector along the arc-length grid), fixing up `gmm_k`
    after interpolation;
-2. at each arc-length position, computes the squared GMM-OT distance
-   between the two per-point GMMs with `ot.gmm.gmm_ot_loss`;
+2. assembles the per-point GMMs of both streamlines into zero-padded
+   `(P, K, 3)`, `(P, K, 3, 3)` and `(P, K)` arrays and computes the
+   squared GMM-OT distance between each pair of per-point GMMs in one
+   **batched** Python call (see
+   [below](#batched-python-calls-and-the-gil));
 3. integrates the pointwise squared distances with the trapezoidal rule
    on the symmetric arc-length weights, and takes the square root.
 
 When at least one input is a bundle, `gmm_distance()` returns
 `dist(x, y)` — the pairwise matrix — instead of a scalar.
+
+## Batched Python calls and the GIL
+
+Each `ot.gmm.gmm_ot_loss` evaluation is a single-point computation.
+Calling it once per arc-length position would make `gmm_distance()`
+pay `P` R→Python round trips per streamline pair, each crossing the
+reticulate bridge and acquiring Python's Global Interpreter Lock
+(GIL). bot instead ships a small bundled module,
+`inst/python/gmm_ot.py`, whose `batched_gmm_ot_loss()` computes the
+per-point losses for all `P` positions of a pair in one call:
+
+- the per-point GMM parameters arrive as zero-padded `(P, K, 3)`,
+  `(P, K, 3, 3)` and `(P, K)` float64 arrays (see
+  [The distance computation](#the-distance-computation)), so the
+  endpoint conversion is a single contiguous copy per array rather
+  than `P` per-point copies;
+- the per-point matrix square-root and the D matrix
+  (`max(tr C_s + tr C_t - 2 tr C, 0)`, the 
+  [Gaussian Bures-Wasserstein term](https://arxiv.org/abs/2005.13515))
+  are vectorised with `numpy` (`einsum` over the trailing
+  `(3, 3)` axes), and the 
+  [OT solves](https://pythonot.github.io/) run in a loop inside Python;
+- the resulting `(P,)` vector of squared losses is returned in one
+  round trip, which R integrates with the trapezoidal rule.
+
+Two details are worth knowing about the loop:
+
+- **It bypasses the GIL as much as the solver allows.** POT's public
+  `ot.lp.emd2()` wraps the C network-simplex solver with Python-side
+  housekeeping (backend dispatch, marginal checks, active-subset
+  filtering, dual centering), and that per-call wrapper overhead is pure
+  GIL-serialized cost — measured at ~13x the solve itself on the small
+  `(k, k)` problems bot generates. bot therefore calls the low-level
+  C entry point `ot.lp.emd_wrap.emd_c()` directly, skipping the wrapper.
+  It is a private POT implementation detail, so the bundled module
+  imports it defensively and falls back to `emd2()` when it is
+  unavailable. The results are identical (same C solver; the switch is
+  pinned by the regression test).
+- The batched call is numerically identical to looping over
+  `ot.gmm.gmm_ot_loss` per point (the equality is pinned by a
+  regression test), but removes `P - 1` of every `P` round trips.
+
+Two consequences are worth understanding:
+
+1. **CRAN/no-POT environments still degrade gracefully.** The bundled
+   module imports `ot.lp.emd2` (and uses the low-level `emd_c` only
+   when importable), so the same lazy resolver and the same
+   actionable "install the Python `ot` module" error apply — the
+   batched path does not add a new hard dependency. (See
+   [The lazy Python bridge](#the-lazy-python-bridge).)
+2. **The GIL caps parallelism, not correctness.** Python threads (and
+   processes sharing one interpreter) are serialized on the GIL, so
+   the batched call — like any per-pair compute — cannot be sped up by
+   adding Python-side threads. bot parallelises *across pairs* with
+   mizu workers, each running its own Python interpreter, so the GIL
+   is per-worker and the workers scale independently (see
+   [The mizu path](#the-mizu-path)). Inside a pair the goal is a
+   different one: keep the GIL-serialized fraction small, which is
+   exactly what the `emd_c()` shortcut above does (a per-point solve is
+   one C call with no Python wrapper in between). The batching still
+   helps mizu: each worker now spends its time on vectorised numpy work
+   per pair instead of `P` small round trips, so the fixed per-call
+   overhead the pool must hide is smaller and per-worker efficiency is
+   higher.
 
 ## The mizu path
 
@@ -200,6 +267,10 @@ mizu::mizu_collect(handle)
 
 Notes:
 
+- Each pair is one [batched](#batched-python-calls-and-the-gil) Python
+  call, so the per-task compute on a worker is a single vectorised
+  numpy block rather than `P` small round trips — the overhead the pool
+  must hide is small (see also [bot-benchmark](bot-benchmark.qmd)).
 - The workers run **R**, not Python: each worker import-`bot` lazily,
   resolves `ot.gmm` through reticulate, and re-uses the shared
   Python/R bridge. mizu's Python interop (`mizu_py_launcher()`) is not

@@ -86,7 +86,7 @@ Python `ot` module; skipped when POT is not installed):
 if (reticulate::py_module_available("ot.gmm")) {
   gmm_distance(sl, sl)   # distance of a streamline to itself
 }
-#> [1] 1.063295e-08
+#> [1] 0
 ```
 
 ``` r
@@ -116,9 +116,9 @@ if (reticulate::py_module_available("ot.gmm")) {
   gmm_distance(b, sl)            # bundle vs streamline: (2, 1) matrix
   gmm_distance(b, b)             # bundle vs bundle: (2, 2) matrix
 }
-#>              [,1]      [,2]
-#> [1,] 1.063295e-08 0.9305413
-#> [2,] 9.305413e-01 0.0000000
+#>           [,1]      [,2]
+#> [1,] 0.0000000 0.9305413
+#> [2,] 0.9305413 0.0000000
 ```
 
 ## Pairwise distances with `dist()`

@@ -131,7 +131,7 @@
 <code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/py_module_available.html" class="external-link">py_module_available</a></span><span class="op">(</span><span class="st">"ot.gmm"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">sl</span>, <span class="va">sl</span><span class="op">)</span>   <span class="co"># distance of a streamline to itself</span></span>
 <span><span class="op">}</span></span>
-<span><span class="co">#&gt; [1] 1.063295e-08</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 </div>
 <div class="cell">
 <div class="sourceCode cell-code" id="cb4"><pre class="downlit sourceCode r">
@@ -154,9 +154,9 @@
 <span>  <span class="fu"><a href="../reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">b</span>, <span class="va">sl</span><span class="op">)</span>            <span class="co"># bundle vs streamline: (2, 1) matrix</span></span>
 <span>  <span class="fu"><a href="../reference/gmm_distance.html">gmm_distance</a></span><span class="op">(</span><span class="va">b</span>, <span class="va">b</span><span class="op">)</span>             <span class="co"># bundle vs bundle: (2, 2) matrix</span></span>
 <span><span class="op">}</span></span>
-<span><span class="co">#&gt;              [,1]      [,2]</span></span>
-<span><span class="co">#&gt; [1,] 1.063295e-08 0.9305413</span></span>
-<span><span class="co">#&gt; [2,] 9.305413e-01 0.0000000</span></span></code></pre></div>
+<span><span class="co">#&gt;           [,1]      [,2]</span></span>
+<span><span class="co">#&gt; [1,] 0.0000000 0.9305413</span></span>
+<span><span class="co">#&gt; [2,] 0.9305413 0.0000000</span></span></code></pre></div>
 </div>
 </section><section class="level2"><h2 id="pairwise-distances-with-dist">Pairwise distances with <code>dist()</code>
 <a class="anchor" aria-label="anchor" href="#pairwise-distances-with-dist"></a>

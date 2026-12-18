@@ -58,6 +58,10 @@
 <li>mizu: <code>mizu_alive()</code> takes a channel, not a pool handle; pool worker count via <code>mizu::mizu_pool_info(pool)$workers</code> (a character vector); <code>mizu_map</code> passes scalar elements (not data-frame rows) to <code>.f</code>, so send streamlines as constant args and indices as the mapped input.</li>
 <li>Python-side: POT arg order <code>gmm_ot_loss(m_s, m_t, C_s, C_t, w_s, w_t)</code>; barycenter mutates init arrays, so copy inits; <code>lapply</code> results must be <code><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname()</a></code>d (named lists become Python dicts → KeyError).</li>
 </ul></div>
+<div class="section level2">
+<h2 id="response-hygiene-token-limit-stops">Response hygiene (token-limit stops)<a class="anchor" aria-label="anchor" href="#response-hygiene-token-limit-stops"></a></h2>
+<ul><li>After a token-limit stop, the dead turn’s file contents are GONE: re-reading whole files to “restore context” causes the repeat stop. Freeze the design from notes, then read only the exact line range required for the immediate next edit — and stop reading as soon as that edit is fully specified.</li>
+</ul></div>
 
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

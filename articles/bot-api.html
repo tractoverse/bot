@@ -172,11 +172,31 @@
 <p><code>gmm_distance(x, y)</code> between two streamlines:</p>
 <ol type="1">
 <li>resamples both streamlines onto a common grid of <code>P = max(n_points(x), n_points(y))</code> points via <code><a href="https://tractoverse.github.io/fiber/reference/reparametrize.html" class="external-link">fiber::reparametrize()</a></code> (interpolating every scalar-wise <code>@point_data</code> vector along the arc-length grid), fixing up <code>gmm_k</code> after interpolation;</li>
-<li>at each arc-length position, computes the squared GMM-OT distance between the two per-point GMMs with <code>ot.gmm.gmm_ot_loss</code>;</li>
+<li>assembles the per-point GMMs of both streamlines into zero-padded <code>(P, K, 3)</code>, <code>(P, K, 3, 3)</code> and <code>(P, K)</code> arrays and computes the squared GMM-OT distance between each pair of per-point GMMs in one <strong>batched</strong> Python call (see <a href="#batched-python-calls-and-the-gil">below</a>);</li>
 <li>integrates the pointwise squared distances with the trapezoidal rule on the symmetric arc-length weights, and takes the square root.</li>
 </ol>
 <p>When at least one input is a bundle, <code><a href="../reference/gmm_distance.html">gmm_distance()</a></code> returns <code>dist(x, y)</code> — the pairwise matrix — instead of a scalar.</p>
-</section><section class="level2"><h2 id="the-mizu-path">The mizu path<a class="anchor" aria-label="anchor" href="#the-mizu-path"></a>
+</section><section class="level2"><h2 id="batched-python-calls-and-the-gil">Batched Python calls and the GIL<a class="anchor" aria-label="anchor" href="#batched-python-calls-and-the-gil"></a>
+</h2>
+<p>Each <code>ot.gmm.gmm_ot_loss</code> evaluation is a single-point computation. Calling it once per arc-length position would make <code><a href="../reference/gmm_distance.html">gmm_distance()</a></code> pay <code>P</code> R→Python round trips per streamline pair, each crossing the reticulate bridge and acquiring Python’s Global Interpreter Lock (GIL). bot instead ships a small bundled module, <code>inst/python/gmm_ot.py</code>, whose <code>batched_gmm_ot_loss()</code> computes the per-point losses for all <code>P</code> positions of a pair in one call:</p>
+<ul>
+<li>the per-point GMM parameters arrive as zero-padded <code>(P, K, 3)</code>, <code>(P, K, 3, 3)</code> and <code>(P, K)</code> float64 arrays (see <a href="#the-distance-computation">The distance computation</a>), so the endpoint conversion is a single contiguous copy per array rather than <code>P</code> per-point copies;</li>
+<li>the per-point matrix square-root and the D matrix (<code>max(tr C_s + tr C_t - 2 tr C, 0)</code>, the <a href="https://arxiv.org/abs/2005.13515" class="external-link">Gaussian Bures-Wasserstein term</a>) are vectorised with <code>numpy</code> (<code>einsum</code> over the trailing <code>(3, 3)</code> axes), and the <a href="https://pythonot.github.io/" class="external-link">OT solves</a> run in a loop inside Python;</li>
+<li>the resulting <code>(P,)</code> vector of squared losses is returned in one round trip, which R integrates with the trapezoidal rule.</li>
+</ul>
+<p>Two details are worth knowing about the loop:</p>
+<ul>
+<li>
+<strong>It bypasses the GIL as much as the solver allows.</strong> POT’s public <code>ot.lp.emd2()</code> wraps the C network-simplex solver with Python-side housekeeping (backend dispatch, marginal checks, active-subset filtering, dual centering), and that per-call wrapper overhead is pure GIL-serialized cost — measured at ~13x the solve itself on the small <code>(k, k)</code> problems bot generates. bot therefore calls the low-level C entry point <code>ot.lp.emd_wrap.emd_c()</code> directly, skipping the wrapper. It is a private POT implementation detail, so the bundled module imports it defensively and falls back to <code>emd2()</code> when it is unavailable. The results are identical (same C solver; the switch is pinned by the regression test).</li>
+<li>The batched call is numerically identical to looping over <code>ot.gmm.gmm_ot_loss</code> per point (the equality is pinned by a regression test), but removes <code>P - 1</code> of every <code>P</code> round trips.</li>
+</ul>
+<p>Two consequences are worth understanding:</p>
+<ol type="1">
+<li>
+<strong>CRAN/no-POT environments still degrade gracefully.</strong> The bundled module imports <code>ot.lp.emd2</code> (and uses the low-level <code>emd_c</code> only when importable), so the same lazy resolver and the same actionable “install the Python <code>ot</code> module” error apply — the batched path does not add a new hard dependency. (See <a href="#the-lazy-python-bridge">The lazy Python bridge</a>.)</li>
+<li>
+<strong>The GIL caps parallelism, not correctness.</strong> Python threads (and processes sharing one interpreter) are serialized on the GIL, so the batched call — like any per-pair compute — cannot be sped up by adding Python-side threads. bot parallelises <em>across pairs</em> with mizu workers, each running its own Python interpreter, so the GIL is per-worker and the workers scale independently (see <a href="#the-mizu-path">The mizu path</a>). Inside a pair the goal is a different one: keep the GIL-serialized fraction small, which is exactly what the <code>emd_c()</code> shortcut above does (a per-point solve is one C call with no Python wrapper in between). The batching still helps mizu: each worker now spends its time on vectorised numpy work per pair instead of <code>P</code> small round trips, so the fixed per-call overhead the pool must hide is smaller and per-worker efficiency is higher.</li>
+</ol></section><section class="level2"><h2 id="the-mizu-path">The mizu path<a class="anchor" aria-label="anchor" href="#the-mizu-path"></a>
 </h2>
 <p><a href="../reference/dist.html"><code>dist()</code></a> accepts a <code>pool</code> argument: a mizu pool handle whose R workers compute the pairwise distances in parallel. The pairwise (i, j) index pairs are mapped over the pool with <code><a href="https://shikokuchuo.net/mizu/reference/mizu_map.html" class="external-link">mizu::mizu_map()</a></code>, the streamlines travelling as constant arguments and the indices as the mapped input:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
@@ -189,6 +209,7 @@
 <span><span class="fu">mizu</span><span class="fu">::</span><span class="fu"><a href="https://shikokuchuo.net/mizu/reference/mizu_submit.html" class="external-link">mizu_collect</a></span><span class="op">(</span><span class="va">handle</span><span class="op">)</span></span></code></pre></div>
 <p>Notes:</p>
 <ul>
+<li>Each pair is one <a href="#batched-python-calls-and-the-gil">batched</a> Python call, so the per-task compute on a worker is a single vectorised numpy block rather than <code>P</code> small round trips — the overhead the pool must hide is small (see also <a href="bot-benchmark.qmd">bot-benchmark</a>).</li>
 <li>The workers run <strong>R</strong>, not Python: each worker import-<code>bot</code> lazily, resolves <code>ot.gmm</code> through reticulate, and re-uses the shared Python/R bridge. mizu’s Python interop (<code>mizu_py_launcher()</code>) is not used, because only vectors and strings cross its payload protocol, and bot needs to ship whole walks of GMM arrays through the bridge.</li>
 <li>Without a pool (or when mizu is unavailable) the computation runs sequentially in the calling session.</li>
 <li>Synchronization: square distances use the lower triangle only, so a bundle of <code>S</code> streamlines submits <code>S * (S - 1) / 2</code> tasks; rectangular distances submit <code>length(Sx) * length(Sy)</code>.</li>

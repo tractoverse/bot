@@ -8,7 +8,8 @@ seen as sets of streamlines carrying a per-point Gaussian mixture model
 Two streamlines are compared by resampling (via
 [`fiber::reparametrize()`](https://tractoverse.github.io/fiber/reference/reparametrize.html))
 onto a common number of points `P = max(n_points(x), n_points(y))`, then
-integrating the squared GMM-OT distance (from `ot.gmm.gmm_ot_loss`)
+integrating the squared GMM-OT distance (the `ot.gmm.gmm_ot_loss` of
+Delon & Desolneux, computed for all positions in one batched call)
 between the two GMMs attached to each arc-length position with the
 trapezoidal rule along the symmetric arc-length grid; the square root of
 the integral is the distance.

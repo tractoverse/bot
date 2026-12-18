@@ -58,3 +58,11 @@
   arrays, so copy inits; `lapply` results must be
   [`unname()`](https://rdrr.io/r/base/unname.html)d (named lists become
   Python dicts → KeyError).
+
+## Response hygiene (token-limit stops)
+
+- After a token-limit stop, the dead turn’s file contents are GONE:
+  re-reading whole files to “restore context” causes the repeat stop.
+  Freeze the design from notes, then read only the exact line range
+  required for the immediate next edit — and stop reading as soon as
+  that edit is fully specified.

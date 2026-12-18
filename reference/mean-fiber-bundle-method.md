@@ -15,8 +15,25 @@ distance) to the mean point path.
 [`fiber::bundle`](https://tractoverse.github.io/fiber/reference/bundle.html)
 of GMM-valued streamlines. The optional `n_points` forces every
 streamline onto exactly this many points before the mean is computed; by
-default the maximally-resampled grid is used. Further arguments in `...`
-are unused and only kept for extensibility.
+default the maximally-resampled grid is used.
+
+With a [mizu](https://shikokuchuo.net/mizu/) pool (see below), the
+pointwise barycenters are distributed over the pool's R worker
+processes; without one (the default) they run sequentially in the
+calling session. Workers must have `bot` installed; they re-resolve the
+Python bridge lazily (see
+[`gmm_distance()`](https://tractoverse.github.io/bot/reference/gmm_distance.md)).
+Further arguments in `...` are unused and only kept for extensibility.
+
+## Arguments
+
+- pool:
+
+  Optional. A mizu pool handle (see
+  [`mizu::mizu_pool()`](https://shikokuchuo.net/mizu/reference/mizu_pool.html))
+  whose R workers compute the per-point barycenters in parallel. `NULL`
+  (the default) runs sequentially. Ignored (falling back to sequential)
+  when mizu is not available.
 
 ## Value
 
