@@ -83,6 +83,9 @@ if (requireNamespace("mizu", quietly = TRUE)) {
 
 # ---- errors ------------------------------------------------------------------
 
+# empty point-list inside a non-empty top-level list
+expect_error(bot:::gmm_barycenter(lapply(seq_len(5L), function(i) list())),
+             "at least one GMM")
 # inconsistent point-list lengths
 expect_error(bot:::gmm_barycenter(list(lps[[1]], lps[[2]][1])),
              "same number of GMMs")
@@ -94,6 +97,11 @@ expect_error(bot:::gmm_barycenter(lps_bad),
              "first GMM of every point-list")
 # empty input
 expect_error(bot:::gmm_barycenter(list()), "at least one GMM")
+# w_bar of the wrong shape (neither length-K vector nor (P, K) matrix)
+expect_error(bot:::gmm_barycenter(lps, w_bar = matrix(1 / 2, 3L, 2L)),
+             "w_bar must be")
+expect_error(bot:::gmm_barycenter(lps, w_bar = matrix(1 / 2, 5L, 3L)),
+             "w_bar must be")
 
 # ---- legacy per-point form still delegates to .py_gmm_barycenter --------------
 
