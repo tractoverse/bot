@@ -103,6 +103,19 @@ expect_equal(gmm_view(m_np, drop_zeros = FALSE)$covs[1, 1, , ],
 empty <- fiber::bundle(streamlines = list())
 expect_error(mean(empty))
 
+# ---- .point_slices: contiguous partition of 1:P ------------------------------
+
+# The pool paths map over slices rather than seq_len(P) so each worker
+# batch-solves a whole slice in one Python call (mizu calls f once per input
+# element). The slices must be contiguous, cover 1:P, and number min(P, n).
+for (case in list(c(P = 150L, n = 2L), c(P = 10L, n = 3L),
+                  c(P = 5L, n = 8L), c(P = 1L, n = 4L))) {
+  slices <- bot:::.point_slices(case[["P"]], case[["n"]])
+  expect_length(slices, min(case[["P"]], case[["n"]]))
+  expect_true(all(vapply(slices, function(sl) all(diff(sl) == 1L), logical(1L))))
+  expect_equal(unlist(slices, use.names = FALSE), seq_len(case[["P"]]))
+}
+
 # ---- parallel mean over a mizu pool -----------------------------------------
 
 # The pointwise barycenters are independent, so with a pool they distribute

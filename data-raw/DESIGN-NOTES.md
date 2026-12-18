@@ -61,14 +61,21 @@ workers):
    `bures_barycenter_fixpoint` (from `ot.gaussian`, default 1000 iterations ×
    2 `sqrtm` each) dominates: 5.0 ms/round × 100 = 0.5 s per point.
 
-4. **mean parallel ceiling (batched)**: the batched mean is cheap enough
-   that mizu parallelism no longer pays off on this machine — 2 workers are
-   slower than sequential (~0.9×), and 8 workers reach only ~3.1× (vs the
-   ~5.6× of dist) because the per-point solve is short enough that the
-   per-worker setup and shipping dominate. Speedup grows slightly with P
-   (3.05× at P=50 to 3.24× at P=150 for S=60) as the batch amortises setup.
-   The pool's value is correctness (parallel == sequential exactly), not
-   speed, at these sizes.
+4. **mean parallel ceiling (batched)**: an initial pool implementation
+   mapped `seq_len(P)` over the pool, but mizu's default routing calls the
+   mapped function once per *element*, so each worker solved one point per
+   call — a full fixed-point iteration with a Python bridge round trip
+   (~0.25 s per 1-point call vs ~0.116 s/pt batched). That made pool 2
+   *slower* than sequential (~0.9×, flat across all sizes) and capped pool 8
+   at ~3.1×; the apparent "speedup ≈ workers/2.3" was just the per-call
+   overhead spread over more workers. Fix: map over contiguous index slices
+   (`.point_slices()`), so each call batch-solves a whole slice in one
+   Python call. With slices, pool 2 reaches ~1.9× (S=60, P=150) and the
+   parallel mean stays bit-for-bit identical to sequential (`tolerance = 0`).
+   Raw compute parallelises cleanly (two standalone Python processes each
+   ran the full 150-pt compute concurrently with zero contention), so the
+   remaining scaling limits are mizu's per-call shipping overhead and the
+   8-core ceiling shared with `dist()`.
 
 5. **`gmm_ot_plan`** = `dist_bures_squared` (~0.053 ms, 70% of the cost) +
    the public `emd()` wrapper (~0.019 ms; the raw `emd_c` is only 0.003 ms).
@@ -164,10 +171,17 @@ hot path with `emd2()` fallback; the batched barycenter uses the same
 ## Batch/fallback boundaries
 
 `mean()` ships two parallel paths: `.mean_barycenters_batched` (constant
-reference component counts; one `.n_chunks = n_workers` batch per worker;
-result is bit-for-bit identical to sequential) and `.mean_barycenters_bypoint`
+reference component counts; maps `.point_slices(P, n_workers)` so each worker
+batch-solves one slice of points in a single Python call; result is
+bit-for-bit identical to sequential) and `.mean_barycenters_bypoint`
 (variable counts; one task per point, `.n_chunks = P`; takes the same `pool`
-argument). The standalone `gmm_barycenter()` accepts either the historical
+argument). The slice-list routing is required: mizu's default routing invokes
+the mapped function once per element, so mapping `seq_len(P)` directly would
+solve each point in its own Python call (measured ~2× slower per point than
+the batched solve; see finding 4). `.mean_barycenters_bypoint` intentionally
+keeps per-element routing because its `f` takes a scalar point index and
+indexes `g$w[[i]]`/`g$covs[[i]]` — each element is already one whole
+per-point solve there. The standalone `gmm_barycenter()` accepts either the historical
 list of per-point GMMs (P = 1, delegating to
 `gmm_barycenter_fixed_point` — unchanged) or a list of P point-lists each of S
 per-point GMMs, which is solved as one batched call with an optional `pool`

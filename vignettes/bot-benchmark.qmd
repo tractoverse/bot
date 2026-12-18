@@ -302,13 +302,17 @@ The pointwise barycenters are heavy (each is a fixed-point iteration of the
 Bures-Wasserstein barycenter, dominated by matrix square roots), but they are
 computed in *one* batched Python call — the P positions are vectorised in the
 bundled module, about 10x faster than POT's per-point solver (see
-data-raw/DESIGN-NOTES.md). On the `r res$mean_scenario` headline scenario the
-sequential mean is cheap enough that mizu parallelism no longer pays off on
-this machine: with only 2 workers the pool run is slower than sequential (the
-batched per-point cost is below the per-worker setup and shipping overhead).
-The pool's remaining virtue is correctness: the parallel mean is bit-for-bit
-identical to the sequential one (`tolerance = 0`), so it is safe to use when a
-mean over many points or many streamlines makes batching alone insufficient.
+data-raw/DESIGN-NOTES.md). Splitting the P positions over a pool then only
+pays off if each worker receives a *whole slice* of points: mizu's default
+routing invokes the mapped function once per element of its input, so mapping
+the point indices directly (as the first pool implementation did) made every
+worker solve a single point per call — each with its own fixed-point iteration
+and Python bridge round trip, at roughly 2x the cost per point of the batched
+solve — which is why the recorded pool-2 numbers were slower than sequential.
+`mean()` now maps over contiguous slices of indices (`.point_slices()`), so
+each call solves a whole batch of points; the parallel mean is bit-for-bit
+identical to the sequential one (`tolerance = 0`), and the pool scales the way
+the pairwise distances do.
 
 The recorded results also show the sequential mean before batching: the
 per-point POT solver needed 20.7 s for the 20x50 scenario (see the design note

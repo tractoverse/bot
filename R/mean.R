@@ -127,13 +127,31 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L,
              iterations))
   }
   n_workers <- length(mizu::mizu_pool_info(pool)$workers)
+  # mizu's default routing calls `f` once per element of the mapped input. A
+  # per-element call would solve single points (each a full fixed-point
+  # iteration with a Python bridge round trip); map instead over contiguous
+  # index slices so each call solves a whole batch of points in ONE Python
+  # call. Result order is preserved (slices are contiguous and mizu splices
+  # them back in order).
+  slices <- .point_slices(P, n_workers)
   handle <- mizu::mizu_map(
-    pool, seq_len(P), f, .n_chunks = n_workers,
+    pool, slices, f,
     m_s = m_s, C_s = C_s, w_s = w_s,
     m_init = m_init, C_init = C_init, w_bar = w_bar, weights = weights, K = K,
     iterations = iterations
   )
   unlist(mizu::mizu_collect(handle), recursive = FALSE)
+}
+
+# Split the P point indices into `n` contiguous slices, one per pool worker,
+# so a mizu map over the result solves each slice in one batched Python call.
+.point_slices <- function(P, n) {
+  n <- min(P, n)
+  lapply(seq_len(n), function(k) {
+    lo <- floor((k - 1) * P / n) + 1L
+    hi <- floor(k * P / n)
+    lo:hi
+  })
 }
 
 .mean_streamline <- function(bundle, n_points = NULL, pool = NULL) {
@@ -260,10 +278,12 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L,
       !inherits(pool, "mizu_pool")) {
     return(f(seq_len(P), m_s, C_s, w_s, m_init, C_init, w_bar, weights, K))
   }
-  # one chunk per worker so each worker batch-solves its slice of points
+  # one slice per worker so each worker batch-solves its points in ONE Python
+  # call (mizu maps per input element, so mapping seq_len(P) would solve one
+  # point per call; see .point_slices())
   n_workers <- length(mizu::mizu_pool_info(pool)$workers)
   handle <- mizu::mizu_map(
-    pool, seq_len(P), f, .n_chunks = n_workers,
+    pool, .point_slices(P, n_workers), f,
     m_s = m_s, C_s = C_s, w_s = w_s,
     m_init = m_init, C_init = C_init, w_bar = w_bar, weights = weights, K = K
   )
