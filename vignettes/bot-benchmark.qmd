@@ -228,9 +228,8 @@ per-point arithmetic is vectorised in numpy and whose
 [OT solve](bot-api.qmd#batched-python-calls-and-the-gil) is a single
 low-level C call, so once a worker is past its setup there is almost no
 cross-worker interference apart from a fixed ~1.3x contention between
-the Python processes (measured on macOS; see
-data-raw/DESIGN-NOTES.md). The interaction of both effects is what the
-size sweep shows: for the smallest bundle here the fixed pool cost
+the Python processes (measured on macOS). The interaction of both effects
+is what the size sweep shows: for the smallest bundle here the fixed pool cost
 still dominates and the parallel version has little to show over the
 sequential one; as `S` grows the pairs amortise both the setup and the
 cached R-side work, and parallelism pays off. Larger bundles, and more
@@ -301,8 +300,8 @@ par(mfrow = c(1, 1))
 The pointwise barycenters are heavy (each is a fixed-point iteration of the
 Bures-Wasserstein barycenter, dominated by matrix square roots), but they are
 computed in *one* batched Python call — the P positions are vectorised in the
-bundled module, about 10x faster than POT's per-point solver (see
-data-raw/DESIGN-NOTES.md). Splitting the P positions over a pool then only
+bundled module, about 10x faster than POT's per-point solver. Splitting the P
+positions over a pool then only
 pays off if each worker receives a *whole slice* of points: mizu's default
 routing invokes the mapped function once per element of its input, so mapping
 the point indices directly (as the first pool implementation did) made every
