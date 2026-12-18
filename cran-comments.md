@@ -20,6 +20,7 @@ Checked on:
 * R Under development (devel) on Windows via win-builder — 1 note
 * R 4.6.2 (release) on Windows via win-builder — 1 note
 * R Under development (devel) on Linux and Windows via r-hub
+* r-hub v2: all 36 platforms - 0 errors, 0 warnings, 0 notes
 
 ## Dependencies
 
@@ -33,6 +34,23 @@ a fresh R session skips them without initializing Python) and skip
 their computation when POT is not installed. `gmm_set()` and
 `gmm_view()`, which only touch the storage of GMM parameters, run
 without Python.
+
+## Tooling notes
+
+Two r-hub checks are inapplicable to this pure-R package and report
+tooling artifacts rather than code problems:
+
+- **rchk** analyzes compiled code for PROTECT imbalance. `bot` ships
+  no compiled code (no `src/`, no `NeedsCompilation`), so the rchk
+  checker fails with "bcheck output file does not exist" because there
+  is no `bot.so` to analyze. The failure is in the tooling assumption,
+  not in the package.
+- **valgrind** reports 20 "possibly lost" leak records during the test
+  run, all tracing into the Python interpreter embedded by 'reticulate'
+  (its event-loop thread's TLS allocations and `libpython3.13.so`
+  internals), with zero "definitely lost" bytes. The `R --vanilla`
+  baseline is clean, and the ASAN/UBSAN r-hub platforms
+  (`gcc-asan`, `clang-asan`, `clang-ubsan`) pass with no findings.
 
 ## References
 
