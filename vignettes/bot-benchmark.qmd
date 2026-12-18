@@ -163,7 +163,7 @@ tab <- do.call(rbind, lapply(res$by_size, function(r) data.frame(
   Pairs = r$n_pairs,
   Sequential = paste0(round(r$seq_seconds, 1), " s"),
   t(structure(paste0(round(r$par_seconds, 1), " s"), names = pool_cols)),
-  Speedup = paste0(round(r$speedup, 2), "x"),
+  t(structure(paste0(round(r$speedup, 2), "x"), names = paste0("speedup ", names(r$speedup)))),
   check.names = FALSE
 )))
 knitr::kable(tab,
@@ -264,7 +264,7 @@ tab_mean <- do.call(rbind, lapply(res$mean_by_size, function(r) data.frame(
   Points = r$P,
   Sequential = paste0(round(r$seq_seconds, 1), " s"),
   t(structure(paste0(round(r$par_seconds, 1), " s"), names = pool_cols)),
-  Speedup = paste0(round(r$speedup, 2), "x"),
+  t(structure(paste0(round(r$speedup, 2), "x"), names = paste0("speedup ", names(r$speedup)))),
   check.names = FALSE
 )))
 knitr::kable(tab_mean,
