@@ -35,7 +35,7 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          dependencies: all
+          dependencies: true
           extra-packages: any::tinytest
 
       - name: Install POT (numpy, scipy, ot)
@@ -51,6 +51,7 @@ jobs:
 
       - name: Sequential timings (Linux comparison for DESIGN-NOTES)
         if: always()
+        continue-on-error: true
         env:
           RETICULATE_PYTHON: ${{ steps.python.outputs.python-path }}
         run: |
