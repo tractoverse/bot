@@ -41,6 +41,9 @@ jobs:
       - name: Install POT (numpy, scipy, ot)
         run: python -m pip install --quiet pot numpy scipy
 
+      - name: Install package
+        run: R CMD INSTALL .
+
       - name: Run tinytest suite
         env:
           RETICULATE_PYTHON: ${{ steps.python.outputs.python-path }}
