@@ -142,7 +142,7 @@ tab <- do.call(rbind, lapply(res$by_size, function(r) data.frame(
   Pairs = r$n_pairs,
   Sequential = paste0(round(r$seq_seconds, 1), " s"),
   t(structure(paste0(round(r$par_seconds, 1), " s"), names = pool_cols)),
-  Speedup = paste0(round(r$speedup, 2), "x"),
+  t(structure(paste0(round(r$speedup, 2), "x"), names = paste0("speedup ", names(r$speedup)))),
   check.names = FALSE
 )))
 knitr::kable(tab,
@@ -153,17 +153,11 @@ knitr::kable(tab,
 )
 ```
 
-|  | Streamlines | Pairs | Sequential | mizu pool (2 workers) | mizu pool (4 workers) | mizu pool (8 workers) | Speedup |
-|:---|---:|---:|:---|:---|:---|:---|:---|
-| 48.1 | 48 | 1128 | 4.4 s | 2.4 s | 1.3 s | 0.8 s | 1.85x |
-| 48.2 | 48 | 1128 | 4.4 s | 2.4 s | 1.3 s | 0.8 s | 3.45x |
-| 48.3 | 48 | 1128 | 4.4 s | 2.4 s | 1.3 s | 0.8 s | 5.47x |
-| 96.1 | 96 | 4560 | 24.1 s | 12.8 s | 7 s | 3.9 s | 1.88x |
-| 96.2 | 96 | 4560 | 24.1 s | 12.8 s | 7 s | 3.9 s | 3.46x |
-| 96.3 | 96 | 4560 | 24.1 s | 12.8 s | 7 s | 3.9 s | 6.19x |
-| 192.1 | 192 | 18336 | 105.3 s | 61.7 s | 33.6 s | 17.9 s | 1.71x |
-| 192.2 | 192 | 18336 | 105.3 s | 61.7 s | 33.6 s | 17.9 s | 3.13x |
-| 192.3 | 192 | 18336 | 105.3 s | 61.7 s | 33.6 s | 17.9 s | 5.87x |
+|  | Streamlines | Pairs | Sequential | mizu pool (2 workers) | mizu pool (4 workers) | mizu pool (8 workers) | speedup 2 | speedup 4 | speedup 8 |
+|:---|---:|---:|:---|:---|:---|:---|:---|:---|:---|
+| 48 | 48 | 1128 | 4.4 s | 2.4 s | 1.3 s | 0.8 s | 1.85x | 3.45x | 5.47x |
+| 96 | 96 | 4560 | 24.1 s | 12.8 s | 7 s | 3.9 s | 1.88x | 3.46x | 6.19x |
+| 192 | 192 | 18336 | 105.3 s | 61.7 s | 33.6 s | 17.9 s | 1.71x | 3.13x | 5.87x |
 
 Pairwise GMM-OT distances within bundles of S streamlines (k = 4
 components per point; points per streamline stated in the text; wall
@@ -263,7 +257,7 @@ tab_mean <- do.call(rbind, lapply(res$mean_by_size, function(r) data.frame(
   Points = r$P,
   Sequential = paste0(round(r$seq_seconds, 1), " s"),
   t(structure(paste0(round(r$par_seconds, 1), " s"), names = pool_cols)),
-  Speedup = paste0(round(r$speedup, 2), "x"),
+  t(structure(paste0(round(r$speedup, 2), "x"), names = paste0("speedup ", names(r$speedup)))),
   check.names = FALSE
 )))
 knitr::kable(tab_mean,
@@ -273,38 +267,21 @@ knitr::kable(tab_mean,
 )
 ```
 
-| Streamlines | Points | Sequential | mizu pool (2 workers) | mizu pool (4 workers) | mizu pool (8 workers) | Speedup |
-|---:|---:|:---|:---|:---|:---|:---|
-| 20 | 50 | 2 s | 1.1 s | 0.6 s | 0.4 s | 1.85x |
-| 20 | 50 | 2 s | 1.1 s | 0.6 s | 0.4 s | 3.27x |
-| 20 | 50 | 2 s | 1.1 s | 0.6 s | 0.4 s | 5.53x |
-| 40 | 50 | 4 s | 2.1 s | 1.2 s | 0.7 s | 1.87x |
-| 40 | 50 | 4 s | 2.1 s | 1.2 s | 0.7 s | 3.31x |
-| 40 | 50 | 4 s | 2.1 s | 1.2 s | 0.7 s | 5.45x |
-| 60 | 50 | 5.9 s | 3.2 s | 1.8 s | 1.1 s | 1.87x |
-| 60 | 50 | 5.9 s | 3.2 s | 1.8 s | 1.1 s | 3.26x |
-| 60 | 50 | 5.9 s | 3.2 s | 1.8 s | 1.1 s | 5.36x |
-| 20 | 100 | 3.9 s | 2.1 s | 1.1 s | 0.6 s | 1.85x |
-| 20 | 100 | 3.9 s | 2.1 s | 1.1 s | 0.6 s | 3.49x |
-| 20 | 100 | 3.9 s | 2.1 s | 1.1 s | 0.6 s | 5.98x |
-| 40 | 100 | 7.7 s | 4.2 s | 2.2 s | 1.3 s | 1.86x |
-| 40 | 100 | 7.7 s | 4.2 s | 2.2 s | 1.3 s | 3.5x |
-| 40 | 100 | 7.7 s | 4.2 s | 2.2 s | 1.3 s | 5.93x |
-| 60 | 100 | 11.6 s | 6.2 s | 3.3 s | 2 s | 1.86x |
-| 60 | 100 | 11.6 s | 6.2 s | 3.3 s | 2 s | 3.55x |
-| 60 | 100 | 11.6 s | 6.2 s | 3.3 s | 2 s | 5.89x |
-| 20 | 150 | 5.8 s | 3.1 s | 1.7 s | 0.9 s | 1.85x |
-| 20 | 150 | 5.8 s | 3.1 s | 1.7 s | 0.9 s | 3.5x |
-| 20 | 150 | 5.8 s | 3.1 s | 1.7 s | 0.9 s | 6.1x |
-| 40 | 150 | 11.5 s | 6.2 s | 3.3 s | 1.9 s | 1.86x |
-| 40 | 150 | 11.5 s | 6.2 s | 3.3 s | 1.9 s | 3.53x |
-| 40 | 150 | 11.5 s | 6.2 s | 3.3 s | 1.9 s | 6.09x |
-| 60 | 150 | 17.3 s | 9.3 s | 4.9 s | 2.8 s | 1.87x |
-| 60 | 150 | 17.3 s | 9.3 s | 4.9 s | 2.8 s | 3.54x |
-| 60 | 150 | 17.3 s | 9.3 s | 4.9 s | 2.8 s | 6.12x |
+| Streamlines | Points | Sequential | mizu pool (2 workers) | mizu pool (4 workers) | mizu pool (8 workers) | speedup 2 | speedup 4 | speedup 8 |
+|---:|---:|:---|:---|:---|:---|:---|:---|:---|
+| 20 | 50 | 2 s | 1.1 s | 0.6 s | 0.4 s | 1.85x | 3.27x | 5.53x |
+| 40 | 50 | 4 s | 2.1 s | 1.2 s | 0.7 s | 1.87x | 3.31x | 5.45x |
+| 60 | 50 | 5.9 s | 3.2 s | 1.8 s | 1.1 s | 1.87x | 3.26x | 5.36x |
+| 20 | 100 | 3.9 s | 2.1 s | 1.1 s | 0.6 s | 1.85x | 3.49x | 5.98x |
+| 40 | 100 | 7.7 s | 4.2 s | 2.2 s | 1.3 s | 1.86x | 3.5x | 5.93x |
+| 60 | 100 | 11.6 s | 6.2 s | 3.3 s | 2 s | 1.86x | 3.55x | 5.89x |
+| 20 | 150 | 5.8 s | 3.1 s | 1.7 s | 0.9 s | 1.85x | 3.5x | 6.1x |
+| 40 | 150 | 11.5 s | 6.2 s | 3.3 s | 1.9 s | 1.86x | 3.53x | 6.09x |
+| 60 | 150 | 17.3 s | 9.3 s | 4.9 s | 2.8 s | 1.87x | 3.54x | 6.12x |
 
 Mean streamline of a bundle across bundle sizes (k = 4 components per
-point; wall time, minimum of repeated runs) {.table .caption-top}
+point; wall time, minimum of repeated runs) {.table .caption-top
+style="width:100%;"}
 
 ``` r
 
