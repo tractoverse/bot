@@ -49,7 +49,7 @@ jobs:
           RETICULATE_PYTHON: ${{ steps.python.outputs.python-path }}
         run: |
           ok <- tinytest::test_package("bot")
-          if (!isTRUE(ok)) quit(status = 1L)
+          if (!all(as.logical(ok))) quit(status = 1L)
         shell: Rscript {0}
 
       - name: Sequential timings (Linux comparison for DESIGN-NOTES)
