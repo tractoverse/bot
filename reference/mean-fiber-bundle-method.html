@@ -11,10 +11,12 @@ the mean point path.
 x must be a fiber::bundle of GMM-valued streamlines. The optional
 n_points forces every streamline onto exactly this many points before the
 mean is computed; by default the maximally-resampled grid is used.
-With a mizu pool (see below), the pointwise
+With a mizu pool (the optional pool
+argument, a mizu pool handle, see mizu::mizu_pool()), the pointwise
 barycenters are distributed over the pool's R worker processes; without one
-(the default) they run sequentially in the calling session. Workers must
-have bot installed; they re-resolve the Python bridge lazily (see
+(NULL, the default) they run sequentially in the calling session. A pool
+is ignored (falling back to sequential) when mizu is not available. Workers
+must have bot installed; they re-resolve the Python bridge lazily (see
 gmm_distance()). Further arguments in ... are unused and only kept for
 extensibility."><meta property="og:description" content="Returns the mean streamline of a bundle, where the mean is computed
 point-wise with the GMM optimal transport barycenter (ot.gmm's
@@ -28,10 +30,12 @@ the mean point path.
 x must be a fiber::bundle of GMM-valued streamlines. The optional
 n_points forces every streamline onto exactly this many points before the
 mean is computed; by default the maximally-resampled grid is used.
-With a mizu pool (see below), the pointwise
+With a mizu pool (the optional pool
+argument, a mizu pool handle, see mizu::mizu_pool()), the pointwise
 barycenters are distributed over the pool's R worker processes; without one
-(the default) they run sequentially in the calling session. Workers must
-have bot installed; they re-resolve the Python bridge lazily (see
+(NULL, the default) they run sequentially in the calling session. A pool
+is ignored (falling back to sequential) when mizu is not available. Workers
+must have bot installed; they re-resolve the Python bridge lazily (see
 gmm_distance()). Further arguments in ... are unused and only kept for
 extensibility."><meta property="og:image" content="https://tractoverse.github.io/bot/logo.png"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -85,26 +89,17 @@ the mean point path.</p>
 <p><code>x</code> must be a <code><a href="https://tractoverse.github.io/fiber/reference/bundle.html" class="external-link">fiber::bundle</a></code> of GMM-valued streamlines. The optional
 <code>n_points</code> forces every streamline onto exactly this many points before the
 mean is computed; by default the maximally-resampled grid is used.</p>
-<p>With a <a href="https://shikokuchuo.net/mizu/" class="external-link">mizu</a> pool (see below), the pointwise
+<p>With a <a href="https://shikokuchuo.net/mizu/" class="external-link">mizu</a> pool (the optional <code>pool</code>
+argument, a mizu pool handle, see <code><a href="https://shikokuchuo.net/mizu/reference/mizu_pool.html" class="external-link">mizu::mizu_pool()</a></code>), the pointwise
 barycenters are distributed over the pool's R worker processes; without one
-(the default) they run sequentially in the calling session. Workers must
-have <code>bot</code> installed; they re-resolve the Python bridge lazily (see
+(<code>NULL</code>, the default) they run sequentially in the calling session. A pool
+is ignored (falling back to sequential) when mizu is not available. Workers
+must have <code>bot</code> installed; they re-resolve the Python bridge lazily (see
 <code><a href="gmm_distance.html">gmm_distance()</a></code>). Further arguments in <code>...</code> are unused and only kept for
 extensibility.</p>
     </div>
 
 
-    <div class="section level2">
-    <h2 id="arguments">Arguments<a class="anchor" aria-label="anchor" href="#arguments"></a></h2>
-
-
-<dl><dt id="arg-pool">pool<a class="anchor" aria-label="anchor" href="#arg-pool"></a></dt>
-<dd><p>Optional. A mizu pool handle (see <code><a href="https://shikokuchuo.net/mizu/reference/mizu_pool.html" class="external-link">mizu::mizu_pool()</a></code>) whose R
-workers compute the per-point barycenters in parallel. <code>NULL</code> (the
-default) runs sequentially. Ignored (falling back to sequential) when
-mizu is not available.</p></dd>
-
-</dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code><a href="https://tractoverse.github.io/fiber/reference/streamline.html" class="external-link">fiber::streamline</a></code> carrying the mean per-point GMMs in
