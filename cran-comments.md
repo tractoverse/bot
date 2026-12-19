@@ -1,3 +1,16 @@
+## Resubmission
+
+This is a resubmission of v0.1.0. In response to the incoming-feasibility
+check on win-builder (`r-devel-linux-x86_64-debian-gcc`), I have fixed the
+following NOTE from `R CMD check`:
+
+* `Rd contents`: `mean-fiber-bundle-method.Rd` documented `\arguments`
+  without a corresponding `\usage`. The method help page carries
+  `@usage NULL` (its `\usage` is supplied by the base `mean()` generic), so
+  the per-method `@param` documentation has been folded into the
+  `\description`. The page now contains only `\description`, `\value`,
+  `\seealso`, and `\examples`.
+
 ## R CMD check results
 
 0 errors | 0 warnings | 1 note
@@ -18,6 +31,9 @@ Checked on:
 * R version 4.6.2 (macOS arm64) — 0 errors, 0 warnings, 0 notes
 * R devel / release / oldrel on Ubuntu and Windows via GitHub Actions
 * R Under development (devel) on Windows via win-builder — 1 note
+* R Under development (devel) on Debian (flavor
+  `r-devel-linux-x86_64-debian-gcc`) via win-builder — 1 note (the
+  `Rd contents` note fixed in this resubmission)
 * R 4.6.2 (release) on Windows via win-builder — 1 note
 * R Under development (devel) on Linux and Windows via r-hub
 * r-hub v2: all 36 platforms - 0 errors, 0 warnings, 0 notes
