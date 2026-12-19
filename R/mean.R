@@ -331,17 +331,14 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L,
 #' `n_points` forces every streamline onto exactly this many points before the
 #' mean is computed; by default the maximally-resampled grid is used.
 #'
-#' With a [mizu](https://shikokuchuo.net/mizu/) pool (see below), the pointwise
+#' With a [mizu](https://shikokuchuo.net/mizu/) pool (the optional `pool`
+#' argument, a mizu pool handle, see `mizu::mizu_pool()`), the pointwise
 #' barycenters are distributed over the pool's R worker processes; without one
-#' (the default) they run sequentially in the calling session. Workers must
-#' have `bot` installed; they re-resolve the Python bridge lazily (see
+#' (`NULL`, the default) they run sequentially in the calling session. A pool
+#' is ignored (falling back to sequential) when mizu is not available. Workers
+#' must have `bot` installed; they re-resolve the Python bridge lazily (see
 #' [gmm_distance()]). Further arguments in `...` are unused and only kept for
 #' extensibility.
-#'
-#' @param pool Optional. A mizu pool handle (see `mizu::mizu_pool()`) whose R
-#'   workers compute the per-point barycenters in parallel. `NULL` (the
-#'   default) runs sequentially. Ignored (falling back to sequential) when
-#'   mizu is not available.
 #'
 #' @returns A `fiber::streamline` carrying the mean per-point GMMs in
 #'   `@point_data`.
