@@ -30,15 +30,18 @@
 .gmm_py <- function() {
   if (is.null(.gmm_cache$ot_gmm)) {
     if (!reticulate::py_module_available("ot.gmm")) {
-      stop(
-        "bot requires the Python 'ot' module (POT) with the gmm submodule.\n",
-        "Install it in the active Python environment, e.g.\n",
-        "  reticulate::py_install(\"ot\", envname = <your environment>)\n",
-        "or set RETICULATE_PYTHON to an environment that has POT installed.\n",
-        "Active Python: ",
-        if (reticulate::py_available()) reticulate::py_config()$python else "(none)",
-        call. = FALSE
-      )
+      py <- if (reticulate::py_available()) {
+        reticulate::py_config()$python
+      } else {
+        "(none)"
+      }
+      .abort(c(
+        "bot requires the Python 'ot' module (POT) with the gmm submodule.",
+        "Install it in the active Python environment, e.g.",
+        "  reticulate::py_install(\"ot\", envname = <your environment>)",
+        "or set RETICULATE_PYTHON to an environment that has POT installed.",
+        paste0("Active Python: ", py)
+      ))
     }
     .gmm_cache$ot_gmm <- reticulate::import("ot.gmm", convert = TRUE)
   }
@@ -73,11 +76,10 @@
   .gmm_py()
   path <- .python_module_path()
   if (!nzchar(path) || !file.exists(path)) {
-    stop(
-      "bot's bundled Python module inst/python/gmm_ot.py is missing.\n",
-      "Reinstall the package (the module is installed under <libpath>/python/).",
-      call. = FALSE
-    )
+    .abort(c(
+      "bot's bundled Python module inst/python/gmm_ot.py is missing.",
+      "Reinstall the package (the module is installed under <libpath>/python/)."
+    ))
   }
   reticulate::py_run_file(path)
   invisible(NULL)

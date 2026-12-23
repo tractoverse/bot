@@ -24,9 +24,9 @@ Depends:
 Imports: 
     S7,
     fiber,
-    reticulate,
-    stats
+    reticulate
 Suggests: 
+    cli,
     knitr,
     mizu,
     pkgdown,

@@ -197,7 +197,7 @@ gmm_set <- function(x, covs, w) {
       })
     }
   } else {
-    stop("`covs` must be an array (P, K, 3, 3) or a list of covariance matrices.")
+    .abort("`covs` must be an array (P, K, 3, 3) or a list of covariance matrices.")
   }
   k_c <- vapply(covs, nrow, integer(1L))
   # -- normalise `w` to a list of per-point weight vectors ----------------------
@@ -209,7 +209,7 @@ gmm_set <- function(x, covs, w) {
   } else if (is.list(w)) {
     stopifnot(length(w) == n)
   } else {
-    stop("`w` must be a matrix (P, K) or a list of weight vectors.")
+    .abort("`w` must be a matrix (P, K) or a list of weight vectors.")
   }
   k <- pmax(k_c, vapply(w, length, integer(1L)))
   K <- max(k)

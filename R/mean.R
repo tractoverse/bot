@@ -15,7 +15,7 @@
 gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L,
                            pool = NULL) {
   if (length(list_of_gmms) == 0L) {
-    stop("list_of_gmms must contain at least one GMM (or point-list of GMMs).")
+    .abort("list_of_gmms must contain at least one GMM (or point-list of GMMs).")
   }
   if (is.null(list_of_gmms[[1L]]$means)) {
     # list of P point-lists, each with the S per-point GMMs at that position:
@@ -46,11 +46,13 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L,
 .gmm_barycenter_batched <- function(list_of_gmms, w_bar, iterations, pool) {
   P <- length(list_of_gmms)
   S <- length(list_of_gmms[[1L]])
-  if (S == 0L) stop("Each point-list must contain at least one GMM.")
+  if (S == 0L) .abort("Each point-list must contain at least one GMM.")
   counts <- vapply(list_of_gmms, length, integer(1L))
   if (any(counts != S)) {
-    stop("All point-lists must contain the same number of GMMs (found ",
-         paste(counts, collapse = ", "), ").")
+    .abort(paste0(
+      "All point-lists must contain the same number of GMMs (found ",
+      paste(counts, collapse = ", "), ")."
+    ))
   }
   K <- length(list_of_gmms[[1L]][[1L]]$w)
   # the batched solver needs one common component count K for the barycenters
@@ -60,9 +62,11 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L,
   init_counts <- vapply(list_of_gmms, function(pt) length(pt[[1L]]$w),
                         integer(1L))
   if (any(init_counts != K)) {
-    stop("The first GMM of every point-list must have the same number of ",
-         "components (found ", paste(init_counts, collapse = ", "),
-         ", expected ", K, ").")
+    .abort(paste0(
+      "The first GMM of every point-list must have the same number of ",
+      "components (found ", paste(init_counts, collapse = ", "),
+      ", expected ", K, ")."
+    ))
   }
   # a source GMM may have more components than the reference's K; zero-pad
   # components beyond each GMM's own count (zero-weight components contribute
@@ -95,12 +99,12 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L,
     w_bar <- matrix(1 / K, P, K)
   } else if (is.numeric(w_bar) && is.null(dim(w_bar))) {
     if (length(w_bar) != K) {
-      stop("w_bar must have one weight per component (length ", K, ").")
+      .abort(paste0("w_bar must have one weight per component (length ", K, ")."))
     }
     w_bar <- matrix(w_bar, P, K, byrow = TRUE)
   } else if (!is.matrix(w_bar) || nrow(w_bar) != P || ncol(w_bar) != K) {
-    stop("w_bar must be a length-", K, " vector or a (", P, ", ", K,
-         ") matrix.")
+    .abort(paste0("w_bar must be a length-", K, " vector or a (", P, ", ", K,
+                  ") matrix."))
   }
   weights <- rep(1 / S, S)
   f <- function(idx, m_s, C_s, w_s, m_init, C_init, w_bar, weights, K,
@@ -156,7 +160,7 @@ gmm_barycenter <- function(list_of_gmms, w_bar = NULL, iterations = 100L,
 
 .mean_streamline <- function(bundle, n_points = NULL, pool = NULL) {
   S <- length(bundle@streamlines)
-  if (S == 0L) stop("Cannot compute the mean of an empty bundle.")
+  if (S == 0L) .abort("Cannot compute the mean of an empty bundle.")
   # common point count
   counts <- vapply(bundle@streamlines, function(s) s@n_points, integer(1L))
   P <- if (is.null(n_points)) max(counts) else n_points
