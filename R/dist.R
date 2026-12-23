@@ -35,8 +35,6 @@
 #' @returns An object of class `dist` (like [stats::dist()]) when `y` is
 #'   missing, or a numeric matrix when `y` is given.
 #'
-#' @importFrom stats as.dist
-#'
 #' @examplesIf reticulate::py_available(initialize = FALSE) && reticulate::py_module_available("ot.gmm")
 #' sl <- fiber::streamline(cbind(
 #'   X = seq(0, 1, length.out = 8),
